@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { getTableColumns } from './job-time-daily-config';
 import { CommonServiceService } from '../../../service/common-service.service';
 import { ApiserviceService } from '../../../service/apiservice.service';
@@ -12,6 +12,8 @@ import { FilterQueryService } from '../../../service/filter-query.service';
   styleUrls: ['./job-time-daily-report.component.scss']
 })
 export class JobTimeDailyReportComponent implements OnInit {
+  @Output() reportDateChange = new EventEmitter<string>();
+  @Output() submitVisibleChange = new EventEmitter<boolean>();
   term: string = '';
   tableSize: number = 50;
   page: any = 1;
@@ -28,8 +30,8 @@ export class JobTimeDailyReportComponent implements OnInit {
   };
   user_role_name: string;
   user_id: string;
-  tableData: ({ label: string; key: string; sortable: boolean; filterable?: undefined; filterType?: undefined; } | { label: string; key: string; sortable: boolean; filterable: boolean; filterType: string; })[];
-  taskName: { id: any; name: string; }[];
+  tableData: ({ label: string; key: string; sortable: boolean; filterable?: undefined; filterType?: undefined; } | { label: string; key: string; sortable: boolean; filterable: boolean; filterType: string; })[] = [];
+  taskName: { id: any; name: string; }[] = [];
   selectedClientIds: any = [];
   selectedJobIds: any = [];
   selectedTaskIds: any = [];
@@ -50,6 +52,7 @@ export class JobTimeDailyReportComponent implements OnInit {
     this.tableData = getTableColumns(this.user_role_name);
     this.getTaskList();
     this.getTableData();
+    this.emitSelectedDate();
   }
 
 
@@ -123,11 +126,12 @@ export class JobTimeDailyReportComponent implements OnInit {
   }
 
   sendDayEndReport(data: any) {
+    const formattedDate = this.datePipe.transform(this.selectedDate, 'yyyy-MM-dd');
     const payload = {
-    "user_id": this.user_id,
-    "report_type": "job_day_end_report",
-    "date": this.selectedDate
-    }
+      user_id: this.user_id,
+      report_type: 'both',
+      date: formattedDate
+    };
     this.api.postData(`${environment.live_url}/${environment.day_reports_mail}/`, payload).subscribe((res: any) => {
       if (res) {
         this.api.showSuccess(res?.message);
@@ -180,6 +184,7 @@ export class JobTimeDailyReportComponent implements OnInit {
   }
   onApplyDateFilter(filteredDate: string): void {
     this.selectedDate = filteredDate;
+    this.emitSelectedDate();
     this.getTableData({
       page: 1,
       pageSize: this.tableSize,
@@ -245,6 +250,13 @@ export class JobTimeDailyReportComponent implements OnInit {
       employee_ids: this.selectedEmployeeIds,
       date: this.selectedDate
     });
+  }
+
+  private emitSelectedDate(): void {
+    const formattedDate = this.datePipe.transform(this.selectedDate, 'yyyy-MM-dd');
+    if (formattedDate) {
+      this.reportDateChange.emit(formattedDate);
+    }
   }
 
   private updateFilterColumn(key: string, cache: any) {
@@ -341,8 +353,9 @@ export class JobTimeDailyReportComponent implements OnInit {
           showPdf: true,
           timesheetDetailedReport: true,
           searchPlaceholder: 'Search by Client/Job',
-          showSubmit: this.user_role_name !== 'Admin' && res?.results.length>0? true : false,
+          showSubmit: false,
         }
+        this.submitVisibleChange.emit(this.user_role_name !== 'Admin' && res?.results.length > 0);
       }
     });
 

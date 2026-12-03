@@ -2,6 +2,15 @@
     padding: 5px 0;
     max-height: max-content;
 }
+.day-end-tabs-content{
+    position: relative;
+}
+.day-end-submit-top{
+    position: absolute;
+    top: 0px;
+    right: 18px;
+    z-index: 20;
+}
 ::ng-deep .day-end-tabs .mat-tab-group {
   margin-bottom: 48px;
 }

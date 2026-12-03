@@ -1,14 +1,31 @@
 <div class="row mx-0 px-0 day-end-tabs">
-    <div class="col-12 col-sm-12 col-md-12 col-lg-12 px-0">
+    <div class="col-12 col-sm-12 col-md-12 col-lg-12 px-0 day-end-tabs-content">
+        <button
+            *ngIf="showSubmitButton"
+            ngbTooltip="send reports"
+            placement="top"
+            mat-raised-button
+            class="mat-btn-s proceedbtn day-end-submit-top"
+            type="button"
+            [disabled]="isSubmitting"
+            (click)="submitBothReports()">
+            Submit
+        </button>
         <mat-tab-group  mat-stretch-tabs="false" mat-align-tabs="start" (selectedTabChange)="onTabChange($event)">
             <mat-tab label="Job Time Daily Report">
                 <ng-template matTabContent>
-                    <app-job-time-daily-report></app-job-time-daily-report>
+                    <app-job-time-daily-report
+                        (reportDateChange)="onReportDateChange(0, $event)"
+                        (submitVisibleChange)="onTabSubmitVisibilityChange(0, $event)">
+                    </app-job-time-daily-report>
                 </ng-template>
             </mat-tab>
             <mat-tab label="Job Status Daily Report">
                 <ng-template matTabContent>
-                    <app-job-status-daily-report></app-job-status-daily-report>
+                    <app-job-status-daily-report
+                        (reportDateChange)="onReportDateChange(1, $event)"
+                        (submitVisibleChange)="onTabSubmitVisibilityChange(1, $event)">
+                    </app-job-status-daily-report>
                 </ng-template>
             </mat-tab>
         </mat-tab-group>
