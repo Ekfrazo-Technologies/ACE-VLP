@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { getTableColumns } from './job-status-daily-config';
 import { CommonServiceService } from '../../../service/common-service.service';
 import { ApiserviceService } from '../../../service/apiservice.service';
@@ -12,6 +12,8 @@ import { FilterQueryService } from '../../../service/filter-query.service';
   styleUrls: ['./job-status-daily-report.component.scss']
 })
 export class JobStatusDailyReportComponent implements OnInit {
+  @Output() reportDateChange = new EventEmitter<string>();
+  @Output() submitVisibleChange = new EventEmitter<boolean>();
   BreadCrumbsTitle: any = 'Day End Reports';
   term: string = '';
   tableSize: number = 50;
@@ -51,6 +53,7 @@ export class JobStatusDailyReportComponent implements OnInit {
     this.common_service.setTitle(this.BreadCrumbsTitle)
     this.tableData = getTableColumns(this.user_role_name);
     this.getTableData();
+    this.emitSelectedDate();
   }
 
 
@@ -125,11 +128,12 @@ export class JobStatusDailyReportComponent implements OnInit {
     }
   }
   sendDayEndReport(data: any) {
+    const formattedDate = this.datePipe.transform(this.selectedDate, 'yyyy-MM-dd');
     const payload ={
       user_id: this.user_id,
-      report_type: 'job_status_daily_report',
-      date: this.selectedDate
-     }
+      report_type: 'both',
+      date: formattedDate
+     };
     
     this.api.postData(`${environment.live_url}/${environment.day_reports_mail}/`,payload).subscribe((res: any) => {
       if (res) {
@@ -188,6 +192,7 @@ export class JobStatusDailyReportComponent implements OnInit {
   }
   onApplyDateFilter(filteredDate: string): void {
     this.selectedDate = filteredDate;
+    this.emitSelectedDate();
     this.getTableData({
       page: 1,
       pageSize: this.tableSize,
@@ -245,6 +250,14 @@ export class JobStatusDailyReportComponent implements OnInit {
       job_status: this.selectedStatusIds,
     });
   }
+
+  private emitSelectedDate(): void {
+    const formattedDate = this.datePipe.transform(this.selectedDate, 'yyyy-MM-dd');
+    if (formattedDate) {
+      this.reportDateChange.emit(formattedDate);
+    }
+  }
+
    private buildQueryForFilter(filterValue: any, paramName: string): string {
     if (!filterValue) return '';
     // Old format: plain array of ids
@@ -338,9 +351,10 @@ export class JobStatusDailyReportComponent implements OnInit {
           showCsv: true,
           showPdf: true,
           timesheetDetailedReport: true,
-          showSubmit: this.user_role_name !== 'Admin' && res?.results.length > 0 ? true : false,
+          showSubmit: false,
           searchPlaceholder: 'Search by Client/Job',
         }
+        this.submitVisibleChange.emit(this.user_role_name !== 'Admin' && res?.results.length > 0);
       }
     });
 
