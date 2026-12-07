@@ -6,6 +6,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { ViewWfhRequestComponent } from '../view-wfh-request/view-wfh-request.component';
 import { ViewLeaveRequestComponent } from '../../leave/view-leave-request/view-leave-request.component';
 import { ApplyWorkFromHomeComponent } from '../apply-work-from-home/apply-work-from-home.component';
+import { CancelWfhRequestComponent } from '../cancel-wfh-request/cancel-wfh-request.component';
 import { GenericDeleteComponent } from '../../../generic-components/generic-delete/generic-delete.component';
 import { CommonServiceService } from '../../../service/common-service.service';
 import { environment } from '../../../../environments/environment';
@@ -273,26 +274,35 @@ export class WfhRequestsComponent implements OnInit {
   }
 
   getWfhDisplayStatus(item: any): string {
-    if (
-      item?.wfh_type_name === 'prolonged_health_issue' &&
-      item?.status === 'Approved' &&
-      item?.is_confirmed_by_director === false
-    ) {
-      return 'Pending';
-    }
-    return item?.status;
+    return item?.status || '';
+  }
+
+  private getNormalizedWfhStatus(item: any): string {
+    return this.getWfhDisplayStatus(item)?.toString()?.toLowerCase() || '';
   }
 
   isWfhStatusPending(item: any): boolean {
-    return this.getWfhDisplayStatus(item) === 'Pending';
+    return this.getNormalizedWfhStatus(item) === 'pending';
   }
 
   isWfhStatusApproved(item: any): boolean {
-    return this.getWfhDisplayStatus(item) === 'Approved';
+    return this.getNormalizedWfhStatus(item) === 'approved';
   }
 
   isWfhStatusRejected(item: any): boolean {
-    return this.getWfhDisplayStatus(item) === 'Rejected';
+    return this.getNormalizedWfhStatus(item) === 'rejected';
+  }
+
+  isWfhStatusCancelled(item: any): boolean {
+    return this.getNormalizedWfhStatus(item) === 'cancelled';
+  }
+
+  isWfhStatusCancelRequestSent(item: any): boolean {
+    return this.getNormalizedWfhStatus(item) === 'cancel request sent';
+  }
+
+  canRaiseCancellationRequest(item: any): boolean {
+    return this.canUpdateWfh && this.isOwnRequest(item) && this.isWfhStatusApproved(item);
   }
 
   sort(direction: string, column: string) {
@@ -404,6 +414,37 @@ export class WfhRequestsComponent implements OnInit {
     return filterArray.map((x) => x.id).join(',');
   }
 
+  private extractCancellationSourceId(message: any): number | null {
+    const rawMessage = (message || '').toString();
+    const match = rawMessage.match(/source_id=(\d+)/);
+    if (!match) return null;
+
+    const sourceId = Number(match[1]);
+    return Number.isNaN(sourceId) ? null : sourceId;
+  }
+
+  private getVisibleWfhRequests(rows: any[]): any[] {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return [];
+    }
+
+    const rowIds = new Set(
+      rows
+        .map((row: any) => Number(row?.id))
+        .filter((id: number) => !Number.isNaN(id)),
+    );
+
+    return rows.filter((row: any) => {
+      const sourceId = this.extractCancellationSourceId(row?.message);
+      if (!sourceId) {
+        return true;
+      }
+
+      // Hide technical cancellation-child row only when source row is present.
+      return !rowIds.has(sourceId);
+    });
+  }
+
   getleaverequest(afterLoadCb?: () => void) {
     this.count = 0;
     this.filterQuery = this.getFilterBaseUrl();
@@ -455,7 +496,7 @@ export class WfhRequestsComponent implements OnInit {
       )
       .subscribe((res: any) => {
         if (res.results) {
-          this.leave_request = res.results;
+          this.leave_request = this.getVisibleWfhRequests(res.results);
           const noOfPages: number = res?.['total_pages'];
           this.count = noOfPages * this.tableSize;
           this.page = res?.['current_page'];
@@ -558,38 +599,14 @@ export class WfhRequestsComponent implements OnInit {
   }
 
   cancelWfhRequest(item: any) {
-    const modelRef = this.modalService.open(GenericDeleteComponent, {
-      size: 'sm' as any,
-      backdrop: true,
-      centered: true,
+    const dialogRef = this.dialog.open(CancelWfhRequestComponent, {
+      data: item,
+      panelClass: 'cancel-leave-details-dialog',
+      disableClose: true,
     });
-    modelRef.componentInstance.title = 'Cancel WFH Request';
-    modelRef.componentInstance.message = 'Cancel';
-    modelRef.componentInstance.status.subscribe((resp: any) => {
-      if (resp === 'ok') {
-        this.apiService
-          .patchData(
-            `${environment.live_url}/${environment.apply_wfh}/?id=${item.id}`,
-            { status: 'Cancelled' },
-          )
-          .subscribe(
-            (res: any) => {
-              this.apiService.showSuccess(
-                res?.message || 'WFH request cancelled successfully',
-              );
-              this.getleaverequest();
-            },
-            (error: any) => {
-              this.apiService.showError(
-                error?.error?.detail ||
-                  error?.error?.message ||
-                  'Cancel failed',
-              );
-            },
-          );
-        modelRef.close();
-      } else {
-        modelRef.close();
+    dialogRef.afterClosed().subscribe((resp: any) => {
+      if (resp?.data === 'refresh') {
+        this.getleaverequest();
       }
     });
   }

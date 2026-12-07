@@ -413,9 +413,72 @@ export class ViewWfhRequestComponent implements OnInit {
         pending: 'badge bg-warning text-dark',
         approved: 'badge bg-success',
         rejected: 'badge bg-danger',
+        cancelled: 'badge bg-secondary',
+        'cancel request sent': 'badge bg-secondary',
         draft: 'badge bg-secondary',
       }[normalizedStatus] || 'badge bg-secondary'
     );
+  }
+
+  getDisplayReason(): string {
+    const rawMessage = (this.leave_data?.message || '').toString().trim();
+    if (!rawMessage) {
+      return '-';
+    }
+
+    const formattedCancellation = this.formatCancellationReason(rawMessage);
+    return formattedCancellation || rawMessage;
+  }
+
+  private formatCancellationReason(message: string): string | null {
+    if (!message.includes('[WFH_CANCELLATION]')) {
+      return null;
+    }
+
+    const payload = message.replace('[WFH_CANCELLATION]', '').trim();
+    const tokenParts = payload
+      .split('|')
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    const parsed: any = {};
+    tokenParts.forEach((part) => {
+      const splitIndex = part.indexOf('=');
+      if (splitIndex === -1) {
+        return;
+      }
+      const key = part.slice(0, splitIndex).trim();
+      const value = part.slice(splitIndex + 1).trim();
+      if (key) {
+        parsed[key] = value;
+      }
+    });
+
+    const sourceId = parsed.source_id;
+    const date = parsed.date;
+    const fromSession = this.formatSessionLabel(parsed.from_session);
+    const toSession = this.formatSessionLabel(parsed.to_session);
+
+    let reason = 'WFH cancellation request';
+    if (date) {
+      reason += ` for ${date}`;
+    }
+    if (fromSession || toSession) {
+      reason += ` (${fromSession || '-'} to ${toSession || '-'})`;
+    }
+    if (sourceId) {
+      reason += ` from request #${sourceId}`;
+    }
+    return reason;
+  }
+
+  private formatSessionLabel(sessionValue: string): string {
+    if (!sessionValue) return '';
+
+    const normalized = sessionValue.toLowerCase().replace(/\s+/g, '');
+    if (normalized === 'session1') return 'Session 1';
+    if (normalized === 'session2') return 'Session 2';
+    return sessionValue;
   }
 
   /**
