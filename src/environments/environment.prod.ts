@@ -133,6 +133,9 @@ export const environment = {
   wfh_type_conf: `wfh-type-conf`,
   employee_wfh_details: `employee-wfh-details`,
   apply_wfh: `apply-wfh`,
+  get_cancel_wfh_requests: `get-my-wfh-by-id-for-cancellation`,
+  update_wfh_cancellation: `cancel-wfh`,
+  approve_reject_wfh_cancellation: `approve-or-reject-wfh-cancellation`,
   confirm_prolonged_leave: `confirm-prolonged-leave`,
   update_applied_wfh: `update-applied-wfh`,
 };

@@ -73,7 +73,7 @@
           </div>
           <div class="col-sm-12 col-md-6 col-lg-6 my-2">
             <h4 class="label-name">Reason</h4>
-            <p>{{ leave_data.message }}</p>
+            <p>{{ getDisplayReason() }}</p>
           </div>
           <div class="col-sm-12 col-md-6 col-lg-6 my-2" *ngIf="leave_data?.supporting_document">
             <h4 class="label-name">Attachment</h4>

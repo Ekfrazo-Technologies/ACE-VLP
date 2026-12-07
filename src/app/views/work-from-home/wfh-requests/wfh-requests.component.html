@@ -393,6 +393,8 @@
               <span *ngIf="isWfhStatusPending(item)" class="status-pill pending">PENDING</span>
               <span *ngIf="isWfhStatusApproved(item)" class="status-pill approved">APPROVED</span>
               <span *ngIf="isWfhStatusRejected(item)" class="status-pill rejected">REJECTED</span>
+              <span *ngIf="isWfhStatusCancelled(item)" class="status-pill cancelled">CANCELLED</span>
+              <span *ngIf="isWfhStatusCancelRequestSent(item)" class="status-pill cancelled">CANCEL REQUEST SENT</span>
             </td>
             <td *ngIf="canViewWfh || canUpdateWfh || canDeleteWfh">
               <button mat-icon-button [matMenuTriggerFor]="actionMenu" ngbTooltip="More actions">
@@ -407,6 +409,9 @@
                 </button>
                 <button mat-menu-item *ngIf="canDeleteWfh && isOwnRequest(item)" (click)="deleteWfhRequest(item)">
                   <img src="../../../../assets/images/Delete.svg" class="icon-image me-2" /><span>Delete</span>
+                </button>
+                <button mat-menu-item *ngIf="canRaiseCancellationRequest(item)" (click)="cancelWfhRequest(item)">
+                  <mat-icon>cancel</mat-icon><span>Cancel Request</span>
                 </button>
               </mat-menu>
             </td>
