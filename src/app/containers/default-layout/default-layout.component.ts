@@ -302,6 +302,36 @@ export class DefaultLayoutComponent {
       // }
     });
 
+    return this.placeOrganisationTreeAfterItTicket(navigationData);
+  }
+
+  private placeOrganisationTreeAfterItTicket(navigationData: any[]): any[] {
+    if (!Array.isArray(navigationData)) {
+      return navigationData;
+    }
+
+    const normalizeName = (value: any) =>
+      (value || '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    const itTicketIndex = navigationData.findIndex((item) =>
+      normalizeName(item?.name) === 'it ticket' ||
+      normalizeName(item?.name) === 'it tickets',
+    );
+    const orgTreeIndex = navigationData.findIndex((item) =>
+      normalizeName(item?.name) === 'organisation tree' ||
+      normalizeName(item?.name) === 'organization tree',
+    );
+
+    if (itTicketIndex === -1 || orgTreeIndex === -1 || orgTreeIndex === itTicketIndex + 1) {
+      return navigationData;
+    }
+
+    const [orgTreeItem] = navigationData.splice(orgTreeIndex, 1);
+    const insertIndex = itTicketIndex < orgTreeIndex ? itTicketIndex + 1 : itTicketIndex + 1;
+    navigationData.splice(insertIndex, 0, orgTreeItem);
     return navigationData;
   }
 

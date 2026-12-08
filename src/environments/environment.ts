@@ -20,6 +20,7 @@ socket_url: 'projectacedevelop.thestorywallcafe.com',//comment
    //live_url: 'https://vlpworkflow.com/api-vlp',
    //socket_url:'projectacedevelop.thestorywallcafe.com',
 
+
   //  vlp Auth
   login: `login`,
   forgot_password: `forgot-password`,
@@ -138,4 +139,6 @@ socket_url: 'projectacedevelop.thestorywallcafe.com',//comment
   approve_reject_wfh_cancellation: `approve-or-reject-wfh-cancellation`,
   confirm_prolonged_leave: `confirm-prolonged-leave`,
   update_applied_wfh: `update-applied-wfh`,
+  org_tree: `org-tree`,
+  org_tree_download: `org-tree/download`,
 };
