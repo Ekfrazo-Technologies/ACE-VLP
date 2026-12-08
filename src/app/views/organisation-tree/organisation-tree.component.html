@@ -1,0 +1,172 @@
+<div class="container-wrapper settings-main-content px-0 org-tree-page">
+  <section class="settings-table-bg">
+    <div class="row mx-0 my-0 px-0 py-2 org-sticky-nav">
+      <div class="col-12 px-0">
+        <div class="org-toolbar">
+          <div class="org-heading">
+            <h3 class="org-title mb-1">Organisation Tree</h3>
+            <p class="org-summary mb-0">
+              {{ summary.totalEmployees }} employees · {{ summary.totalDepartments }} departments ·
+              {{ summary.totalManagers }} managers
+            </p>
+          </div>
+
+          <div class="org-toolbar-actions" *ngIf="hasViewAccess">
+            <div class="department-filters dept-left-nav">
+              <button
+                type="button"
+                class="department-chip"
+                *ngFor="let filter of departmentFilters; trackBy: trackByDepartment"
+                [class.active]="filter.value === selectedDepartment"
+                [style.--chip-color]="filter.value === 'all' ? '#1f2937' : getDepartmentColor(filter.label)"
+                (click)="onDepartmentSelect(filter)"
+              >
+                <span class="dot" *ngIf="filter.value !== 'all'"></span>
+                <span>{{ filter.label }}</span>
+                <small *ngIf="filter.count !== null">{{ filter.count }}</small>
+              </button>
+            </div>
+
+            <div class="toolbar-right-actions">
+              <button
+                mat-raised-button
+                class="proceedbtn mat-btn-s"
+                [matMenuTriggerFor]="downloadMenu"
+                [disabled]="isDownloading || isLoading || !treeRoots.length || !hasViewAccess"
+              >
+                <mat-icon class="me-1">download</mat-icon>
+                Download
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <mat-menu #downloadMenu="matMenu">
+          <button mat-menu-item (click)="downloadOrgTree('pdf')" [disabled]="isDownloading">
+            <mat-icon>picture_as_pdf</mat-icon>
+            <span>Organisation Tree (PDF)</span>
+          </button>
+          <button mat-menu-item (click)="downloadOrgTree('csv')" [disabled]="isDownloading">
+            <mat-icon>table_chart</mat-icon>
+            <span>Employee Details (CSV)</span>
+          </button>
+        </mat-menu>
+      </div>
+    </div>
+
+    <div class="row mx-0 my-3 px-0" *ngIf="isLoading">
+      <div class="col-12 px-0">
+        <div class="loading-state">
+          <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+          <span>Loading organisation hierarchy...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row mx-0 my-3 px-0" *ngIf="!isLoading && !hasViewAccess">
+      <div class="col-12 px-0">
+        <div class="error-state">{{ errorMessage || 'You do not have permission to view this module.' }}</div>
+      </div>
+    </div>
+
+    <div class="row mx-0 my-3 px-0" *ngIf="!isLoading && hasViewAccess && errorMessage">
+      <div class="col-12 px-0">
+        <div class="error-state">{{ errorMessage }}</div>
+      </div>
+    </div>
+
+    <div class="row mx-0 my-3 px-0" *ngIf="!isLoading && hasViewAccess && !errorMessage && treeRoots.length === 0">
+      <div class="col-12 px-0">
+        <app-generic-norecards></app-generic-norecards>
+      </div>
+    </div>
+
+    <div class="row mx-0 my-3 px-0" *ngIf="!isLoading && hasViewAccess && !errorMessage && treeRoots.length > 0">
+      <div class="col-12 px-0">
+        <div class="tree-scroll-wrapper">
+          <div class="tree-canvas">
+            <div class="root-block" *ngFor="let rootNode of treeRoots; trackBy: trackByNode">
+              <ng-container
+                *ngTemplateOutlet="treeBranchTemplate; context: { $implicit: rootNode, level: 0 }"
+              ></ng-container>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<ng-template #treeBranchTemplate let-node let-level="level">
+  <div class="branch-node" [class.level-root]="level === 0" [class.level-assistant]="level >= 3">
+    <div
+      class="employee-card"
+      [style.--dept-color]="getDepartmentColor(node.department)"
+      [class.root-card]="level === 0"
+      [class.compact-card]="level >= 2"
+    >
+      <div class="avatar-wrapper">
+        <img
+          *ngIf="hasProfileImage(node)"
+          [src]="node.profile_image_url"
+          [alt]="node.name"
+          (error)="onImageError(node)"
+        />
+        <span *ngIf="!hasProfileImage(node)">{{ getAvatarInitials(node.name) }}</span>
+      </div>
+      <div class="employee-details">
+        <b>{{ node.name }}</b>
+        <span>{{ node.designation }}</span>
+        <small>{{ node.employee_number || 'N/A' }}</small>
+      </div>
+      <button
+        type="button"
+        class="eye-btn"
+        (click)="viewEmployee(node, $event)"
+        ngbTooltip="View Employee"
+        container="body"
+      >
+        <mat-icon>visibility</mat-icon>
+      </button>
+    </div>
+
+    <div class="children-stage" *ngIf="hasChildren(node)" [class.chip-stage]="level >= 2">
+      <ng-container *ngIf="shouldUseGridLayout(level, node); else nonGridChildrenTemplate">
+        <div class="children-grid-column">
+          <div class="grid-row-link" *ngFor="let childBatch of getChildBatches(node.children, 3)">
+            <div class="grid-row-cards">
+              <div class="grid-item" *ngFor="let child of childBatch; trackBy: trackByNode">
+                <ng-container
+                  *ngTemplateOutlet="treeBranchTemplate; context: { $implicit: child, level: level + 1 }"
+                ></ng-container>
+              </div>
+            </div>
+          </div>
+        </div>
+      </ng-container>
+
+      <ng-template #nonGridChildrenTemplate>
+        <ng-container *ngIf="level < 2; else chipChildrenTemplate">
+        <div class="children-column" [class.single-child]="node.children.length === 1">
+          <div class="child-link" *ngFor="let child of node.children; trackBy: trackByNode">
+            <ng-container
+              *ngTemplateOutlet="treeBranchTemplate; context: { $implicit: child, level: level + 1 }"
+            ></ng-container>
+          </div>
+        </div>
+      </ng-container>
+      </ng-template>
+
+      <ng-template #chipChildrenTemplate>
+        <div class="children-chips">
+          <div class="chip-link" *ngFor="let child of node.children; trackBy: trackByNode">
+            <ng-container
+              *ngTemplateOutlet="treeBranchTemplate; context: { $implicit: child, level: level + 1 }"
+            ></ng-container>
+          </div>
+        </div>
+      </ng-template>
+    </div>
+  </div>
+</ng-template>
+

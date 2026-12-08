@@ -157,6 +157,27 @@ const routes: Routes = [
           import('./views/ticket/ticket.module').then((m) => m.TicketModule),
       },
       {
+        path: 'organisation-tree',
+        loadChildren: () =>
+          import('./views/organisation-tree/organisation-tree.module').then(
+            (m) => m.OrganisationTreeModule,
+          ),
+      },
+      {
+        path: 'organization-tree',
+        loadChildren: () =>
+          import('./views/organisation-tree/organisation-tree.module').then(
+            (m) => m.OrganisationTreeModule,
+          ),
+      },
+      {
+        path: 'org-tree',
+        loadChildren: () =>
+          import('./views/organisation-tree/organisation-tree.module').then(
+            (m) => m.OrganisationTreeModule,
+          ),
+      },
+      {
         path: 'performance',
         loadChildren: () =>
           import('./views/performance-dashboard/performance-dashboard.module').then(

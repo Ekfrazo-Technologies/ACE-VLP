@@ -4,11 +4,11 @@ export const environment = {
   Razorpay_live_key: 'rzp_test_Z6PoT6HRL71TiC',
 
   // Testing url
-  // media_url: 'https://vlp.thestorywallcafe.com',
+ //media_url: 'https://vlp.thestorywallcafe.com',
   media_url: 'https://vlp-prod.s3.amazonaws.com', //comment
-  live_url: 'https://vlp.thestorywallcafe.com/api-vlp',//comment
+ live_url: 'https://vlp.thestorywallcafe.com/api-vlp',//comment
   // live_url:'https://65.2.116.105/api-vlp',
-  socket_url: 'projectacedevelop.thestorywallcafe.com',//comment
+ socket_url: 'projectacedevelop.thestorywallcafe.com',//comment
 
   // UAT url
   // media_url: 'https://vlpuat.thestorywallcafe.com',
@@ -20,6 +20,9 @@ export const environment = {
   // media_url: 'https://vlp-prod.s3.amazonaws.com',
   // live_url: 'https://vlpworkflow.com/api-vlp',
   // socket_url:'projectacedevelop.thestorywallcafe.com',
+
+  
+ 
 
   //  vlp Auth
   login: `login`,
@@ -138,4 +141,6 @@ export const environment = {
   approve_reject_wfh_cancellation: `approve-or-reject-wfh-cancellation`,
   confirm_prolonged_leave: `confirm-prolonged-leave`,
   update_applied_wfh: `update-applied-wfh`,
+  org_tree: `org-tree`,
+  org_tree_download: `org-tree/download`,
 };
