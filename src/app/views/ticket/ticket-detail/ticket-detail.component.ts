@@ -117,9 +117,9 @@ export class TicketDetailComponent implements OnInit, OnDestroy {
   rejectCloseRequest() {
     let data:any= {
     "employee_id": this.userId,
-    "status": 'open',
+    "status": 're_open',
     "rejection_comment": this.rejectionReason,
-    'issue': this.data?.item?.issue,
+    'issue_input': this.data?.item?.issue,
   }
     this.apiService.updateData(`${environment.live_url}/${environment.it_ticket}/${this.ticketId}/`, data).subscribe((resp: any) => {
       this.apiService.showSuccess(resp?.message);

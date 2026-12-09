@@ -76,7 +76,12 @@ export class TicketListComponent implements OnInit, OnDestroy {
   statusDate: any;
   raisedDate: any;
   user_id: any;
-  it_status = [{ id: 'open', name: 'Open' }, { id: 'close_request_sent', name: "Close Request Sent" }, { id: 'closed', name: "Closed" }];
+  it_status = [
+    { id: 'open', name: 'Open' },
+    { id: 'close_request_sent', name: 'Close Request Sent' },
+    { id: 're_open', name: 'Re-Open' },
+    { id: 'closed', name: 'Closed' }
+  ];
   userRole: any;
   accessPermissions = []
   dateRange = {
@@ -265,39 +270,23 @@ export class TicketListComponent implements OnInit, OnDestroy {
     const actions: string[] = [];
 
     const isAdmin = this.userRole === 'admin';
-    const isAccountant = this.userRole === 'accountant';
-    const isManager = this.userRole === 'manager';
     const isIT = this.userRole === 'technical team';
-
-    // 👇 key condition
-    const isAccountantLike = isAccountant || (isManager && item.logged_data);
+    const normalizedStatus = String(item?.status || '').toLowerCase();
 
     if (item.status === 'closed') {
       return actions;
     }
 
-    if (item.status === 'open') {
-      // Admin or Accountant-like (NOT IT) → Close
-      if (isAdmin || (!isIT && item.logged_data)) {
-        actions.push('close');
-      }
-      // if ((isAdmin || isAccountantLike) && !isIT) {
-      //   actions.push('close');
-      // }
-
-      // IT users (not admin/accountant-like) → Close Request
+    if (normalizedStatus === 'open' || normalizedStatus === 're-open' || normalizedStatus === 're_open') {
       if (isIT) {
         actions.push('closeRequest');
       }
     }
 
-    if (item.status === 'close_request_sent') {
+    if (normalizedStatus === 'close_request_sent') {
       if (!isAdmin && !isIT && item.logged_data) {
         actions.push('approve', 'reject');
       }
-      // if (isAccountantLike && !isIT) {
-      //   actions.push('approve', 'reject');
-      // }
     }
 
     return actions;
@@ -380,18 +369,31 @@ export class TicketListComponent implements OnInit, OnDestroy {
     return this.filterQueryService.buildFilterSegment(this.filters[filterType], this.getFilterParamName(filterType));
   }
 
+  private formatTicketStatusForApi(status: IdNamePair): string {
+    const key = String(status?.id || status?.name || '').toLowerCase().trim();
+    if (key === 'open') return 'open';
+    if (key === 'close_request_sent' || key === 'close request sent') return 'close_request_sent';
+    if (key === 're-open' || key === 'reopen' || key === 're_open' || key === 're open') return 're_open';
+    if (key === 'closed') return 'closed';
+    return String(status?.id || status?.name || '').toLowerCase();
+  }
+
   filterData() {
     this.filterQuery = this.getFilterBaseUrl()
     this.filterQuery += this.userRole === 'manager' ? '&show_team=true' : '';
     this.filterQuery += this.buildFilterQuery('employees');
     if (this.filters.it_ticketstatus?.selectAllValue === true) {
-      this.filterQuery += `&status=[${this.it_status.map(s => s.name).join(',')}]`;
+      this.filterQuery += `&status=[${this.it_status.map((s: IdNamePair) => this.formatTicketStatusForApi(s)).join(',')}]`;
     } else if (this.filters.it_ticketstatus?.selectAllValue === false) {
-      const excludedIds = this.filters.it_ticketstatus?.excludedIds?.map((e: any) => e.name) || [];
-      const remaining = this.it_status.filter(s => !excludedIds.includes(s.name)).map(s => s.name);
+      const excludedIds = this.filters.it_ticketstatus?.excludedIds?.map((e: any) => e.id) || [];
+      const remaining = this.it_status
+        .filter((s: IdNamePair) => !excludedIds.includes(s.id))
+        .map((s: IdNamePair) => this.formatTicketStatusForApi(s));
       this.filterQuery += `&status=[${remaining.join(',')}]`;
     } else if (this.filters.it_ticketstatus?.selectedOptions?.length) {
-      this.filterQuery += `&status=[${this.filters.it_ticketstatus.selectedOptions.map((s: any) => s.name).join(',')}]`;
+      this.filterQuery += `&status=[${this.filters.it_ticketstatus.selectedOptions
+        .map((s: IdNamePair) => this.formatTicketStatusForApi(s))
+        .join(',')}]`;
     }
     if (this.raisedDateRange.start && this.raisedDateRange.end) {
       this.filterQuery += `&ticket_raised_start-date=${this.raisedDateRange.start}&ticket_raised_end-date=${this.raisedDateRange.end}`;

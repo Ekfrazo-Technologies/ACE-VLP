@@ -12,7 +12,7 @@
         </div>
         <div *ngIf="ticket" class="td-header-right">
           <span class="status-badge status-open" *ngIf="ticket.status === 'open'">{{ ticket.status_display }}</span>
-          <span class="status-badge status-reopen" *ngIf="ticket.status === 're-open'">{{ ticket.status_display }}</span>
+          <span class="status-badge status-reopen" *ngIf="ticket.status === 're-open' || ticket.status === 're_open'">{{ ticket.status_display }}</span>
           <span class="status-badge status-close-request" *ngIf="ticket.status === 'close_request_sent'">{{ ticket.status_display }}</span>
           <span class="status-badge status-closed" *ngIf="ticket.status === 'closed'">{{ ticket.status_display }}</span>
         </div>
