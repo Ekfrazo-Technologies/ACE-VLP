@@ -335,7 +335,9 @@ export class TicketListComponent implements OnInit, OnDestroy {
   getFilterBaseUrl(): string {
     const base = `?page=${this.page}&page_size=${this.tableSize}`;
     const searchParam = this.term?.trim().length >= 2 ? `&search=${encodeURIComponent(this.term.trim())}` : '';
-    const employeeParam = this.userRole === 'admin' ? '' : `&employee_id=${this.user_id}`;
+    const employeeParam = this.canViewAllTicketRows()
+      ? ''
+      : `&employee_id=${this.user_id}&employee-id=${this.user_id}`;
     return `${base}${searchParam}${employeeParam}`;
   }
 
@@ -378,12 +380,20 @@ export class TicketListComponent implements OnInit, OnDestroy {
     return String(status?.id || status?.name || '').toLowerCase();
   }
 
+  private canViewAllTicketRows(): boolean {
+    return (
+      this.userRole === 'admin' ||
+      this.userRole === 'technical team' ||
+      this.userRole === 'manager'
+    );
+  }
+
   filterData() {
     this.filterQuery = this.getFilterBaseUrl()
     this.filterQuery += this.userRole === 'manager' ? '&show_team=true' : '';
     this.filterQuery += this.buildFilterQuery('employees');
     if (this.filters.it_ticketstatus?.selectAllValue === true) {
-      this.filterQuery += `&status=[${this.it_status.map((s: IdNamePair) => this.formatTicketStatusForApi(s)).join(',')}]`;
+      // Select-all means no status restriction (show all statuses)
     } else if (this.filters.it_ticketstatus?.selectAllValue === false) {
       const excludedIds = this.filters.it_ticketstatus?.excludedIds?.map((e: any) => e.id) || [];
       const remaining = this.it_status
@@ -406,9 +416,18 @@ export class TicketListComponent implements OnInit, OnDestroy {
     }
     this.api.getData(`${environment.live_url}/${environment.it_ticket}/${this.filterQuery}`).subscribe(
       (res: any) => {
-        this.count = res?.['total_no_of_record'];
-        this.page = res?.['current_page'];
-        this.allTickets = (res.results || []).map((ticket: any) => {
+        const apiResults = Array.isArray(res?.results) ? res.results : [];
+        const shouldRestrictToOwnTickets = !this.canViewAllTicketRows();
+        const hasForeignRows = shouldRestrictToOwnTickets
+          ? apiResults.some((ticket: any) => Number(ticket?.employee_id) !== Number(this.user_id))
+          : false;
+        const visibleResults = hasForeignRows
+          ? apiResults.filter((ticket: any) => Number(ticket?.employee_id) === Number(this.user_id))
+          : apiResults;
+
+        this.count = hasForeignRows ? visibleResults.length : res?.['total_no_of_record'];
+        this.page = hasForeignRows ? 1 : res?.['current_page'];
+        this.allTickets = visibleResults.map((ticket: any) => {
           return Number(ticket?.employee_id) === Number(this.user_id)
             ? { ...ticket, logged_data: true }
             : ticket
