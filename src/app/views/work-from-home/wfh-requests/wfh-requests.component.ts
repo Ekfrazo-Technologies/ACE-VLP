@@ -305,6 +305,31 @@ export class WfhRequestsComponent implements OnInit {
     return this.canUpdateWfh && this.isOwnRequest(item) && this.isWfhStatusApproved(item);
   }
 
+  canShowViewAction(item: any): boolean {
+    return this.canViewWfh && !this.isOwnRequest(item) && this.isWfhStatusPending(item);
+  }
+
+  canShowEditAction(item: any): boolean {
+    return this.canUpdateWfh && this.isOwnRequest(item) && this.isWfhStatusPending(item);
+  }
+
+  canShowDeleteAction(item: any): boolean {
+    return (
+      this.canDeleteWfh &&
+      this.isOwnRequest(item) &&
+      this.isWfhStatusPending(item)
+    );
+  }
+
+  hasAnyRowActions(item: any): boolean {
+    return (
+      this.canShowViewAction(item) ||
+      this.canShowEditAction(item) ||
+      this.canShowDeleteAction(item) ||
+      this.canRaiseCancellationRequest(item)
+    );
+  }
+
   sort(direction: string, column: string) {
     Object.keys(this.arrowState).forEach((key) => {
       this.arrowState[key] = false;
@@ -414,13 +439,65 @@ export class WfhRequestsComponent implements OnInit {
     return filterArray.map((x) => x.id).join(',');
   }
 
-  private extractCancellationSourceId(message: any): number | null {
-    const rawMessage = (message || '').toString();
-    const match = rawMessage.match(/source_id=(\d+)/);
-    if (!match) return null;
+  private toValidNumber(value: any): number | null {
+    const parsed = Number(value);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
 
-    const sourceId = Number(match[1]);
-    return Number.isNaN(sourceId) ? null : sourceId;
+  private getRowIdentifiers(row: any): Set<number> {
+    const identifiers = new Set<number>();
+    ['id', 'wfh_id', 'request_id', 'wfh_request_id'].forEach((key) => {
+      const parsed = this.toValidNumber(row?.[key]);
+      if (parsed !== null) {
+        identifiers.add(parsed);
+      }
+    });
+    return identifiers;
+  }
+
+  private extractCancellationSourceId(row: any): number | null {
+    const directSourceId = this.toValidNumber(
+      row?.source_id ??
+        row?.source_wfh_id ??
+        row?.parent_id ??
+        row?.parent_wfh_id ??
+        row?.original_request_id,
+    );
+    if (directSourceId !== null) {
+      return directSourceId;
+    }
+
+    const rawMessage = [
+      row?.message,
+      row?.reason,
+      row?.remarks,
+      row?.comment,
+      row?.comments,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toString();
+    if (!rawMessage) {
+      return null;
+    }
+
+    const sourceRegexPatterns = [
+      /source_id\s*=\s*(\d+)/i,
+      /"source_id"\s*:\s*"?(\d+)"?/i,
+      /source[_\s-]?wfh[_\s-]?id\s*=\s*(\d+)/i,
+    ];
+
+    for (const pattern of sourceRegexPatterns) {
+      const match = rawMessage.match(pattern);
+      if (match?.[1]) {
+        const parsed = this.toValidNumber(match[1]);
+        if (parsed !== null) {
+          return parsed;
+        }
+      }
+    }
+
+    return null;
   }
 
   private getVisibleWfhRequests(rows: any[]): any[] {
@@ -428,20 +505,28 @@ export class WfhRequestsComponent implements OnInit {
       return [];
     }
 
-    const rowIds = new Set(
-      rows
-        .map((row: any) => Number(row?.id))
-        .filter((id: number) => !Number.isNaN(id)),
-    );
+    const allIdentifiers = new Set<number>();
+    rows.forEach((row: any) => {
+      this.getRowIdentifiers(row).forEach((identifier) =>
+        allIdentifiers.add(identifier),
+      );
+    });
 
     return rows.filter((row: any) => {
-      const sourceId = this.extractCancellationSourceId(row?.message);
+      const sourceId = this.extractCancellationSourceId(row);
       if (!sourceId) {
         return true;
       }
 
-      // Hide technical cancellation-child row only when source row is present.
-      return !rowIds.has(sourceId);
+      const currentRowIdentifiers = this.getRowIdentifiers(row);
+      const isSourceRow = currentRowIdentifiers.has(sourceId);
+
+      // Hide technical cancellation-child row only when corresponding source row is present.
+      if (!isSourceRow && allIdentifiers.has(sourceId)) {
+        return false;
+      }
+
+      return true;
     });
   }
 
