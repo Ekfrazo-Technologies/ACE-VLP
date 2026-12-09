@@ -395,6 +395,7 @@
               <span *ngIf="isWfhStatusRejected(item)" class="status-pill rejected">REJECTED</span>
               <span *ngIf="isWfhStatusCancelled(item)" class="status-pill cancelled">CANCELLED</span>
               <span *ngIf="isWfhStatusCancelRequestSent(item)" class="status-pill cancelled">CANCEL REQUEST SENT</span>
+              <span *ngIf="isWfhStatusCancellationRejected(item)" class="status-pill rejected">CANCELLATION REJECTED</span>
             </td>
             <td *ngIf="canViewWfh || canUpdateWfh || canDeleteWfh">
               <button *ngIf="hasAnyRowActions(item)" mat-icon-button [matMenuTriggerFor]="actionMenu" ngbTooltip="More actions">

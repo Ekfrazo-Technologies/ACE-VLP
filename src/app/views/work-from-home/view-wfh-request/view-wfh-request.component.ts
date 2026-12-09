@@ -415,6 +415,7 @@ export class ViewWfhRequestComponent implements OnInit {
         rejected: 'badge bg-danger',
         cancelled: 'badge bg-secondary',
         'cancel request sent': 'badge bg-secondary',
+        'cancellation rejected': 'badge bg-danger',
         draft: 'badge bg-secondary',
       }[normalizedStatus] || 'badge bg-secondary'
     );

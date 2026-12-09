@@ -180,7 +180,7 @@ export class OrganisationTreeComponent implements OnInit {
     this.loadOrganisationTree();
   }
 
-  downloadOrgTree(format: 'pdf' | 'csv'): void {
+  downloadOrgTree(format: 'csv'): void {
     if (this.isDownloading || !this.hasViewAccess) {
       return;
     }
@@ -295,14 +295,11 @@ export class OrganisationTreeComponent implements OnInit {
     }
   }
 
-  private buildDownloadFileName(format: 'pdf' | 'csv'): string {
+  private buildDownloadFileName(format: 'csv'): string {
     const departmentLabel = this.getSelectedDepartmentLabel();
     const safeDepartment = this.normalizeDepartmentValue(departmentLabel);
     const dateStamp = new Date().toISOString().slice(0, 10);
-    const baseName =
-      format === 'pdf'
-        ? `organisation-tree-${safeDepartment}-${dateStamp}`
-        : `employee-details-${safeDepartment}-${dateStamp}`;
+    const baseName = `employee-details-${safeDepartment}-${dateStamp}`;
     return `${baseName}.${format}`;
   }
 
