@@ -278,7 +278,13 @@ export class WfhRequestsComponent implements OnInit {
   }
 
   private getNormalizedWfhStatus(item: any): string {
-    return this.getWfhDisplayStatus(item)?.toString()?.toLowerCase() || '';
+    return (
+      this.getWfhDisplayStatus(item)
+        ?.toString()
+        ?.toLowerCase()
+        ?.replace(/_/g, ' ')
+        ?.trim() || ''
+    );
   }
 
   isWfhStatusPending(item: any): boolean {
@@ -299,6 +305,10 @@ export class WfhRequestsComponent implements OnInit {
 
   isWfhStatusCancelRequestSent(item: any): boolean {
     return this.getNormalizedWfhStatus(item) === 'cancel request sent';
+  }
+
+  isWfhStatusCancellationRejected(item: any): boolean {
+    return this.getNormalizedWfhStatus(item) === 'cancellation rejected';
   }
 
   canRaiseCancellationRequest(item: any): boolean {

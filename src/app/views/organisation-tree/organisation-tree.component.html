@@ -42,10 +42,6 @@
         </div>
 
         <mat-menu #downloadMenu="matMenu">
-          <button mat-menu-item (click)="downloadOrgTree('pdf')" [disabled]="isDownloading">
-            <mat-icon>picture_as_pdf</mat-icon>
-            <span>Organisation Tree (PDF)</span>
-          </button>
           <button mat-menu-item (click)="downloadOrgTree('csv')" [disabled]="isDownloading">
             <mat-icon>table_chart</mat-icon>
             <span>Employee Details (CSV)</span>
