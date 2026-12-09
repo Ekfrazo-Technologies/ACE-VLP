@@ -397,17 +397,18 @@
               <span *ngIf="isWfhStatusCancelRequestSent(item)" class="status-pill cancelled">CANCEL REQUEST SENT</span>
             </td>
             <td *ngIf="canViewWfh || canUpdateWfh || canDeleteWfh">
-              <button mat-icon-button [matMenuTriggerFor]="actionMenu" ngbTooltip="More actions">
+              <button *ngIf="hasAnyRowActions(item)" mat-icon-button [matMenuTriggerFor]="actionMenu" ngbTooltip="More actions">
                 <mat-icon>more_vert</mat-icon>
               </button>
+              <span *ngIf="!hasAnyRowActions(item)">-</span>
               <mat-menu #actionMenu="matMenu">
-                <button mat-menu-item *ngIf="canViewWfh" (click)="viewDetails(item)">
+                <button mat-menu-item *ngIf="canShowViewAction(item)" (click)="viewDetails(item)">
                   <img src="../../../../assets/images/view.svg" class="icon-image me-2" /><span>View</span>
                 </button>
-                <button mat-menu-item *ngIf="canUpdateWfh && isOwnRequest(item) && isWfhStatusPending(item)" (click)="editWfhRequest(item)">
+                <button mat-menu-item *ngIf="canShowEditAction(item)" (click)="editWfhRequest(item)">
                   <img src="../../../../assets/images/Edit.svg" class="icon-image me-2" /><span>Edit</span>
                 </button>
-                <button mat-menu-item *ngIf="canDeleteWfh && isOwnRequest(item)" (click)="deleteWfhRequest(item)">
+                <button mat-menu-item *ngIf="canShowDeleteAction(item)" (click)="deleteWfhRequest(item)">
                   <img src="../../../../assets/images/Delete.svg" class="icon-image me-2" /><span>Delete</span>
                 </button>
                 <button mat-menu-item *ngIf="canRaiseCancellationRequest(item)" (click)="cancelWfhRequest(item)">
