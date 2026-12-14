@@ -53,6 +53,7 @@ export class OrganisationTreeComponent implements OnInit {
     totalDepartments: 0,
     totalManagers: 0,
   };
+  private overallSummary: OrgTreeSummary | null = null;
   private readonly departmentColorPalette = [
     '#3b5b92',
     '#a4492f',
@@ -70,6 +71,13 @@ export class OrganisationTreeComponent implements OnInit {
     'smsf',
     'support',
   ];
+  private readonly canonicalDepartmentOrder = ['financials', 'bookkeeping', 'smsf', 'support'];
+  private readonly canonicalDepartmentLabels: { [key: string]: string } = {
+    financials: 'Financials',
+    bookkeeping: 'Bookkeeping',
+    smsf: 'SMSF',
+    support: 'Support',
+  };
   private readonly departmentRequestParams: { [key: string]: string } = {
     all: 'all',
     financials: 'Financials',
@@ -81,8 +89,10 @@ export class OrganisationTreeComponent implements OnInit {
     all: 'all',
     view_all: 'all',
     financial: 'financials',
+    financilas: 'financials',
     financials: 'financials',
     bookkeeping: 'bookkeeping',
+    book_keeping: 'bookkeeping',
     smsf: 'smsf',
     support: 'support',
   };
@@ -151,7 +161,16 @@ export class OrganisationTreeComponent implements OnInit {
             normalizedRoots,
           );
           this.departmentFilters = this.buildDepartmentTabs(normalizedFilters, response?.summary);
-          this.summary = this.normalizeSummary(response?.summary, normalizedRoots, this.departmentFilters);
+          const currentSummary = this.normalizeSummary(
+            response?.summary,
+            normalizedRoots,
+            this.departmentFilters,
+          );
+          // Keep the summary banner pinned to organisation-wide totals from "View All".
+          if (department === 'all' || !this.overallSummary) {
+            this.overallSummary = { ...currentSummary };
+          }
+          this.summary = this.overallSummary ? { ...this.overallSummary } : currentSummary;
           this.treeRoots = normalizedRoots;
           this.rebuildDepartmentColors();
           this.ensureSelectedDepartmentExists();
@@ -164,6 +183,7 @@ export class OrganisationTreeComponent implements OnInit {
             totalDepartments: 0,
             totalManagers: 0,
           };
+          this.overallSummary = null;
           this.errorMessage =
             error?.error?.detail ||
             'Unable to load Organisation Tree. Please try again.';
@@ -315,6 +335,35 @@ export class OrganisationTreeComponent implements OnInit {
     summary: any,
   ): DepartmentFilter[] {
     const uniqueFilters = this.uniqueFilters(filters);
+    const filterMap = new Map<string, DepartmentFilter>();
+    uniqueFilters.forEach((filter: DepartmentFilter) => {
+      const key = this.resolveDepartmentParam(filter.value || filter.label);
+      if (key === 'all') {
+        return;
+      }
+      const existing = filterMap.get(key);
+      if (!existing) {
+        filterMap.set(key, {
+          value: key,
+          label: this.getCanonicalDepartmentLabel(key),
+          count: filter.count,
+        });
+        return;
+      }
+      const existingCount = existing.count || 0;
+      const nextCount = filter.count || 0;
+      existing.count = existingCount + nextCount;
+    });
+
+    const canonicalFilters = this.canonicalDepartmentOrder.map((departmentKey: string) => {
+      const detail = filterMap.get(departmentKey);
+      return {
+        label: this.getCanonicalDepartmentLabel(departmentKey),
+        value: departmentKey,
+        count: detail?.count ?? 0,
+      };
+    });
+
     const apiTotalEmployees = this.extractNumber(summary, [
       'total_employees',
       'employee_count',
@@ -322,7 +371,7 @@ export class OrganisationTreeComponent implements OnInit {
       'total_employee_count',
       'total',
     ]);
-    const filterCountSum = uniqueFilters.reduce(
+    const filterCountSum = canonicalFilters.reduce(
       (acc: number, item: DepartmentFilter) => acc + (item.count || 0),
       0,
     );
@@ -334,7 +383,7 @@ export class OrganisationTreeComponent implements OnInit {
         value: 'all',
         count: allCount,
       },
-      ...uniqueFilters,
+      ...canonicalFilters,
     ];
   }
 
@@ -346,13 +395,12 @@ export class OrganisationTreeComponent implements OnInit {
     const normalized = filters
       .map((item: any) => {
         if (typeof item === 'string') {
-          const label = item.trim();
-          const value = this.resolveDepartmentParam(label);
+          const value = this.resolveDepartmentParam(item);
           if (!value) {
             return null;
           }
           return {
-            label,
+            label: this.getCanonicalDepartmentLabel(value),
             value,
             count: null,
           };
@@ -381,7 +429,7 @@ export class OrganisationTreeComponent implements OnInit {
         }
 
         return {
-          label: String(label).trim(),
+          label: this.getCanonicalDepartmentLabel(value),
           value,
           count: count || null,
         };
@@ -432,7 +480,7 @@ export class OrganisationTreeComponent implements OnInit {
         current.count += 1;
       } else {
         departmentCount.set(value, {
-          label,
+          label: this.getCanonicalDepartmentLabel(value),
           count: 1,
         });
       }
@@ -473,12 +521,7 @@ export class OrganisationTreeComponent implements OnInit {
           'total_employee_count',
           'total',
         ]) || calculatedEmployees,
-      totalDepartments:
-        this.extractNumber(summary, [
-          'total_departments',
-          'department_count',
-          'departments_count',
-        ]) || calculatedDepartments,
+      totalDepartments: this.canonicalDepartmentOrder.length || calculatedDepartments,
       totalManagers:
         this.extractNumber(summary, [
           'total_managers',
@@ -603,7 +646,16 @@ export class OrganisationTreeComponent implements OnInit {
       return mapped;
     }
 
-    return this.allowedDepartmentParams.includes(normalized) ? normalized : 'all';
+    if (this.allowedDepartmentParams.includes(normalized)) {
+      return normalized;
+    }
+
+    return normalized ? 'support' : 'all';
+  }
+
+  private getCanonicalDepartmentLabel(value: string): string {
+    const key = this.resolveDepartmentParam(value);
+    return this.canonicalDepartmentLabels[key] || this.safeText(value) || 'Support';
   }
 
   private getRequestDepartmentValue(value: any): string {

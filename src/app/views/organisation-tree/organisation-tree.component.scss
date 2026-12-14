@@ -1,11 +1,11 @@
 .org-tree-page {
   .org-sticky-nav {
     position: sticky;
-    top: -14px;
-    z-index: 40;
-    margin-top: -10px;
-    padding-top: 6px !important;
-    padding-bottom: 6px !important;
+    top: 0;
+    z-index: 60;
+    margin-top: 0;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
     background: #e9f4ff;
     opacity: 1;
     border-bottom: 1px solid #d5e5f7;
@@ -21,7 +21,7 @@
 
   .org-summary {
     color: #5d6676;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 1.25;
   }
@@ -140,7 +140,8 @@
   }
 
   .tree-scroll-wrapper {
-    overflow: auto hidden;
+    max-height: calc(100vh - 230px);
+    overflow: auto;
     padding-bottom: 12px;
   }
 
@@ -154,7 +155,7 @@
   .root-block {
     width: fit-content;
     &:not(:last-child) {
-      margin-bottom: 44px;
+      margin-bottom: 30px;
     }
   }
 
@@ -162,27 +163,27 @@
     display: flex;
     align-items: center;
     gap: 0;
-    min-height: 56px;
+    min-height: 48px;
     position: relative;
   }
 
   .level-assistant {
-    min-height: 44px;
+    min-height: 36px;
   }
 
   .employee-card {
     --dept-color: #3b5b92;
-    width: 274px;
-    min-height: 74px;
-    border-radius: 12px;
+    width: 236px;
+    min-height: 64px;
+    border-radius: 10px;
     border: 1px solid #d9e1ee;
     border-left: 4px solid var(--dept-color);
     background: #ffffff;
     box-shadow: 0 1px 3px rgba(2, 6, 23, 0.08);
-    padding: 9px 10px 9px 12px;
+    padding: 7px 8px 7px 10px;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     transition: box-shadow 0.18s ease;
 
     &:hover {
@@ -191,8 +192,8 @@
 
     &.root-card {
       border-left: 0;
-      width: 314px;
-      min-height: 80px;
+      width: 262px;
+      min-height: 68px;
       background: #ffffff;
 
       .avatar-wrapper {
@@ -201,11 +202,11 @@
     }
 
     &.compact-card {
-      width: 242px;
-      min-height: 56px;
+      width: 210px;
+      min-height: 48px;
       border-left-width: 2px;
       border-radius: 999px;
-      padding-right: 8px;
+      padding-right: 6px;
 
       .avatar-wrapper {
         width: 28px;
@@ -225,8 +226,8 @@
   }
 
   .avatar-wrapper {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     background: var(--dept-color);
     color: #ffffff;
@@ -252,7 +253,7 @@
     b {
       display: block;
       color: #1f2937;
-      font-size: 16px;
+      font-size: 14px;
       line-height: 1.2;
       font-weight: 700;
       white-space: nowrap;
@@ -263,7 +264,7 @@
     span {
       display: block;
       color: #4b5563;
-      font-size: 12px;
+      font-size: 11px;
       line-height: 1.2;
       margin-top: 2px;
       font-weight: 500;
@@ -275,7 +276,7 @@
     small {
       display: block;
       color: #64748b;
-      font-size: 12px;
+      font-size: 10px;
       line-height: 1.2;
       margin-top: 2px;
       font-weight: 500;
@@ -286,8 +287,8 @@
   }
 
   .eye-btn {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     border: 0;
     background: #eef4fb;
@@ -299,10 +300,10 @@
     cursor: pointer;
 
     mat-icon {
-      width: 18px;
-      height: 18px;
-      font-size: 18px;
-      line-height: 18px;
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+      line-height: 16px;
     }
 
     &:hover {
@@ -313,14 +314,14 @@
 
   .children-stage {
     position: relative;
-    margin-left: 30px;
+    margin-left: 24px;
 
     &::before {
       content: '';
       position: absolute;
-      left: -30px;
+      left: -24px;
       top: 50%;
-      width: 30px;
+      width: 24px;
       border-top: 1px solid #b9c1d0;
       transform: translateY(-50%);
     }
@@ -330,15 +331,15 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding-left: 30px;
+    gap: 8px;
+    padding-left: 24px;
 
     &::before {
       content: '';
       position: absolute;
       left: 0;
-      top: 28px;
-      bottom: 28px;
+      top: 24px;
+      bottom: 24px;
       border-left: 1px solid #b9c1d0;
     }
 
@@ -354,9 +355,9 @@
     &::before {
       content: '';
       position: absolute;
-      left: -30px;
+      left: -24px;
       top: 50%;
-      width: 30px;
+      width: 24px;
       border-top: 1px solid #b9c1d0;
       transform: translateY(-50%);
     }
@@ -365,7 +366,7 @@
     &:last-child::after {
       content: '';
       position: absolute;
-      left: -30px;
+      left: -24px;
       width: 1px;
       background: #eef2f8;
     }
@@ -385,31 +386,31 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding-left: 30px;
+    gap: 8px;
+    padding-left: 24px;
 
     &::before {
       content: '';
       position: absolute;
       left: 0;
-      top: 26px;
-      bottom: 26px;
+      top: 22px;
+      bottom: 22px;
       border-left: 1px solid #b9c1d0;
     }
   }
 
   .grid-row-link {
     position: relative;
-    min-height: 56px;
+    min-height: 48px;
     display: flex;
     align-items: center;
 
     &::before {
       content: '';
       position: absolute;
-      left: -30px;
+      left: -24px;
       top: 50%;
-      width: 30px;
+      width: 24px;
       border-top: 1px solid #b9c1d0;
       transform: translateY(-50%);
     }
@@ -418,8 +419,8 @@
   .grid-row-cards {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, max-content));
-    column-gap: 10px;
-    row-gap: 10px;
+    column-gap: 8px;
+    row-gap: 8px;
     align-items: center;
   }
 
@@ -435,8 +436,8 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding-left: 24px;
+    gap: 8px;
+    padding-left: 20px;
     flex-wrap: wrap;
 
     &::before {
@@ -444,7 +445,7 @@
       position: absolute;
       left: 0;
       top: 50%;
-      width: 22px;
+      width: 18px;
       border-top: 1px dashed #b9c1d0;
       transform: translateY(-50%);
     }
@@ -460,14 +461,14 @@
     }
 
     .org-summary {
-      font-size: 14px;
+      font-size: 13px;
     }
 
     .employee-card {
-      width: 254px;
+      width: 228px;
 
       &.compact-card {
-        width: 226px;
+        width: 204px;
       }
     }
 
@@ -483,7 +484,7 @@
     }
 
     .org-summary {
-      font-size: 13px;
+      font-size: 12px;
     }
 
     .org-toolbar-actions {
@@ -503,15 +504,15 @@
     }
 
     .employee-card {
-      width: 236px;
-      min-height: 72px;
+      width: 214px;
+      min-height: 64px;
 
       &.root-card {
-        width: 270px;
+        width: 244px;
       }
 
       &.compact-card {
-        width: 204px;
+        width: 190px;
       }
     }
 

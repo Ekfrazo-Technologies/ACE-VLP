@@ -69,7 +69,14 @@ export class AddCustomizeBalanceComponent implements OnInit {
   }
 
   getEmpCustomBalance() {
-    this.apiService.getData(`${environment.live_url}/${environment.all_emp_custom_balance}/?employee-ids=[${this.data?.item?.employee}]`).subscribe(
+    const employeeId = this.getSelectedEmployeeId();
+    if (!employeeId) {
+      this.apiService.showError('Employee details are not available for this record.');
+      return;
+    }
+    // Use employee-scoped filter keys so each modal open loads balances for the selected employee only.
+    const employeeFilterQuery = `?customize-employee-ids=[${employeeId}]&employee-ids=[${employeeId}]`;
+    this.apiService.getData(`${environment.live_url}/${environment.all_emp_custom_balance}/${employeeFilterQuery}`).subscribe(
       (res: any) => {
         // console.log(res)
         if (res.results.length) {
@@ -101,7 +108,10 @@ export class AddCustomizeBalanceComponent implements OnInit {
   onDateChange(dateValue: any, group: FormGroup) {
     if (!dateValue) return;
     const formattedDate = this.datepipe.transform(dateValue, 'yyyy-MM-dd');
-    const empId = this.data?.item?.employee;
+    const empId = this.getSelectedEmployeeId();
+    if (!empId) {
+      return;
+    }
     const leaveTypeId = group.get('leave_type_id')?.value;
     const url = `?employee_id=${empId}&leave_type_id=${leaveTypeId}&date=${formattedDate}`;
     // group.patchValue({
@@ -135,8 +145,13 @@ export class AddCustomizeBalanceComponent implements OnInit {
         this.apiService.showError('Please add at least one leave balance');
         return;
       }
+      const employeeId = this.getSelectedEmployeeId();
+      if (!employeeId) {
+        this.apiService.showError('Employee details are not available for this record.');
+        return;
+      }
       const payload = {
-        employee: this.data?.item?.employee,
+        employee: employeeId,
         leave
       };
       // console.log(payload)
@@ -160,6 +175,13 @@ export class AddCustomizeBalanceComponent implements OnInit {
 
   getEmpLeaveBalance(emp_id){
     
+  }
+
+  private getSelectedEmployeeId(): number | null {
+    const item = this.data?.item || {};
+    const candidateId = item.employee ?? item.employee_id ?? item.user_id ?? null;
+    const parsedId = Number(candidateId);
+    return Number.isNaN(parsedId) || parsedId <= 0 ? null : parsedId;
   }
 
  
