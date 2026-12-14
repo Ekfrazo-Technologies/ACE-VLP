@@ -371,26 +371,71 @@ checkTimesheetSubmission(startDate:any,endDate:any) {
   }
 
   startTimeFormat(event: any): void {
-    let rawValue = event.target.value.replace(/[^0-9]/g, '');
-    if (rawValue.length > 2) {
-      rawValue = rawValue.slice(0, 2) + ':' + rawValue.slice(2);
+    const inputElement = event?.target as HTMLInputElement;
+    if (!inputElement) {
+      return;
     }
-    this.timesheetFormGroup.controls['start_time'].setValue(rawValue, { emitEvent: false });
+
+    const formattedStartTime = this.formatTimeWithCursorPosition(inputElement, 2, 4);
+    this.timesheetFormGroup.controls['start_time'].setValue(formattedStartTime.value, {
+      emitEvent: false,
+    });
+    setTimeout(() => {
+      inputElement.setSelectionRange(
+        formattedStartTime.caretPosition,
+        formattedStartTime.caretPosition,
+      );
+    });
     this.isEndTimeBeforeStartTime();
     this.updateDuration()
   }
   endTimeFormat(event: any): void {
-   if(event.target.value){
-let rawValue = event.target.value.replace(/[^0-9]/g, '');
-    if (rawValue.length > 2) {
-      rawValue = rawValue.slice(0, 2) + ':' + rawValue.slice(2);
+    const inputElement = event?.target as HTMLInputElement;
+    if (!inputElement) {
+      return;
     }
-    this.timesheetFormGroup.controls['end_time'].setValue(rawValue, { emitEvent: false });
-    this.isEndTimeBeforeStartTime();
-   }else{
-this.timesheetFormGroup.controls['time_spent']?.reset();
-   }
-    
+
+    if (inputElement.value) {
+      const formattedEndTime = this.formatTimeWithCursorPosition(inputElement, 2, 4);
+      this.timesheetFormGroup.controls['end_time'].setValue(formattedEndTime.value, {
+        emitEvent: false,
+      });
+      setTimeout(() => {
+        inputElement.setSelectionRange(formattedEndTime.caretPosition, formattedEndTime.caretPosition);
+      });
+      this.isEndTimeBeforeStartTime();
+    } else {
+      this.timesheetFormGroup.controls['time_spent']?.reset();
+    }
+  }
+
+  private formatTimeWithCursorPosition(
+    inputElement: HTMLInputElement,
+    hourDigits: number,
+    maxDigits: number,
+  ): { value: string; caretPosition: number } {
+    // Keep caret stable after auto-formatting so users can edit time digits in-place.
+    const inputValue = inputElement.value || '';
+    const cursorPosition = inputElement.selectionStart ?? inputValue.length;
+    const digitsBeforeCursor = inputValue
+      .slice(0, cursorPosition)
+      .replace(/[^0-9]/g, '').length;
+
+    const digitsOnly = inputValue.replace(/[^0-9]/g, '').slice(0, maxDigits);
+    const shouldAddSeparator = digitsOnly.length > hourDigits;
+    const formattedValue = shouldAddSeparator
+      ? `${digitsOnly.slice(0, hourDigits)}:${digitsOnly.slice(hourDigits)}`
+      : digitsOnly;
+
+    let adjustedCursor = digitsBeforeCursor;
+    if (shouldAddSeparator && digitsBeforeCursor > hourDigits) {
+      adjustedCursor += 1;
+    }
+
+    return {
+      value: formattedValue,
+      caretPosition: Math.min(adjustedCursor, formattedValue.length),
+    };
   }
 
   sss: boolean = false

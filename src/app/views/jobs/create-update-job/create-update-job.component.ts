@@ -1680,12 +1680,45 @@ getUnassignedTooltip(): string {
 
   // add colon
   formatBudget(event: any): void {
-    let rawValue = event.target.value.replace(/[^0-9]/g, '');
-
-    if (rawValue.length > 3) {
-      rawValue = rawValue.slice(0, 3) + ':' + rawValue.slice(3);
+    const inputElement = event?.target as HTMLInputElement;
+    if (!inputElement) {
+      return;
     }
-    this.jobFormGroup.controls['budget_time'].setValue(rawValue, { emitEvent: false })
+
+    const formattedBudget = this.formatTimeWithCursorPosition(inputElement, 3, 5);
+    this.jobFormGroup.controls['budget_time'].setValue(formattedBudget.value, { emitEvent: false });
+    setTimeout(() => {
+      inputElement.setSelectionRange(formattedBudget.caretPosition, formattedBudget.caretPosition);
+    });
+  }
+
+  private formatTimeWithCursorPosition(
+    inputElement: HTMLInputElement,
+    hourDigits: number,
+    maxDigits: number,
+  ): { value: string; caretPosition: number } {
+    // Keep caret stable after auto-formatting so users can edit time digits in-place.
+    const inputValue = inputElement.value || '';
+    const cursorPosition = inputElement.selectionStart ?? inputValue.length;
+    const digitsBeforeCursor = inputValue
+      .slice(0, cursorPosition)
+      .replace(/[^0-9]/g, '').length;
+
+    const digitsOnly = inputValue.replace(/[^0-9]/g, '').slice(0, maxDigits);
+    const shouldAddSeparator = digitsOnly.length > hourDigits;
+    const formattedValue = shouldAddSeparator
+      ? `${digitsOnly.slice(0, hourDigits)}:${digitsOnly.slice(hourDigits)}`
+      : digitsOnly;
+
+    let adjustedCursor = digitsBeforeCursor;
+    if (shouldAddSeparator && digitsBeforeCursor > hourDigits) {
+      adjustedCursor += 1;
+    }
+
+    return {
+      value: formattedValue,
+      caretPosition: Math.min(adjustedCursor, formattedValue.length),
+    };
   }
 
 
