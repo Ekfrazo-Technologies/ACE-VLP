@@ -1700,19 +1700,32 @@ getUnassignedTooltip(): string {
     // Keep caret stable after auto-formatting so users can edit time digits in-place.
     const inputValue = inputElement.value || '';
     const cursorPosition = inputElement.selectionStart ?? inputValue.length;
+    const separatorIndex = inputValue.indexOf(':');
+    const hadSeparator = separatorIndex !== -1;
+    const cursorWasInMinuteSection = hadSeparator && cursorPosition > separatorIndex;
     const digitsBeforeCursor = inputValue
       .slice(0, cursorPosition)
       .replace(/[^0-9]/g, '').length;
 
     const digitsOnly = inputValue.replace(/[^0-9]/g, '').slice(0, maxDigits);
     const shouldAddSeparator = digitsOnly.length > hourDigits;
+    const keepTrailingSeparator =
+      !shouldAddSeparator &&
+      digitsOnly.length === hourDigits &&
+      hadSeparator;
     const formattedValue = shouldAddSeparator
       ? `${digitsOnly.slice(0, hourDigits)}:${digitsOnly.slice(hourDigits)}`
-      : digitsOnly;
+      : keepTrailingSeparator
+        ? `${digitsOnly}:`
+        : digitsOnly;
 
     let adjustedCursor = digitsBeforeCursor;
     if (shouldAddSeparator && digitsBeforeCursor > hourDigits) {
       adjustedCursor += 1;
+    } else if (shouldAddSeparator && cursorWasInMinuteSection && digitsBeforeCursor >= hourDigits) {
+      adjustedCursor = Math.max(adjustedCursor, hourDigits + 1);
+    } else if (keepTrailingSeparator && cursorPosition > hourDigits) {
+      adjustedCursor = Math.max(adjustedCursor, hourDigits + 1);
     }
 
     return {

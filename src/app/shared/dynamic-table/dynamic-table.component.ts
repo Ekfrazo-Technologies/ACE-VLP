@@ -283,23 +283,19 @@ export class DynamicTableComponent implements OnInit, OnChanges, DoCheck, AfterV
         (respData: any) => {
           this.leaveTypes = respData;
           this.filteredLeaveTypesAuto = [...this.leaveTypes];
-          if (this.leaveTypes?.length > 0) {
-            // this.selectedLeaveType = this.leaveTypes[0].id;
-            // this.actionEvent.emit({ actionType: 'leaveType', detail: {leave_type:this.selectedLeaveType,reset:false,user_id:this.user_id}});
-            this.selectedLeaveType = this.leaveTypes[0].id;
-            this.leaveTypeDisplayControl.setValue(this.leaveTypes[0]);
-            if (this.is_employeeDropdown && this.is_leaveTypes) {
-              this.getEmployeesList(false);
-            } else {
-              this.actionEvent.emit({
-                actionType: 'leaveType',
-                detail: {
-                  leave_type: this.selectedLeaveType,
-                  reset: false,
-                  user_id: this.user_id,
-                },
-              });
-            }
+          this.selectedLeaveType = null;
+          this.leaveTypeDisplayControl.setValue('', { emitEvent: false });
+          if (this.is_employeeDropdown && this.is_leaveTypes) {
+            this.getEmployeesList(false);
+          } else {
+            this.actionEvent.emit({
+              actionType: 'leaveType',
+              detail: {
+                leave_type: this.selectedLeaveType,
+                reset: false,
+                user_id: this.user_id,
+              },
+            });
           }
         },
         (error: any) => {
@@ -309,9 +305,6 @@ export class DynamicTableComponent implements OnInit, OnChanges, DoCheck, AfterV
   }
 
   shouldShowLeaveType(config: any): boolean {
-    if (config.defaultLeaveTypes && !this.selectedLeaveType) {
-      this.selectedLeaveType = this.leaveTypes[0].id;
-    }
     return !!this.config?.leaveTypes;
   }
   // onSelectionChange(newSelected: any[], col: any): void {
@@ -564,13 +557,13 @@ export class DynamicTableComponent implements OnInit, OnChanges, DoCheck, AfterV
     this.columnTotalCount = {};
     this.prevFilterOptionsLengths = {};
     if (this.is_employeeDropdown && this.is_leaveTypes) {
-      this.selectedLeaveType = this.leaveTypes[0].id;
-      this.leaveTypeDisplayControl.setValue(this.leaveTypes[0], { emitEvent: false });
+      this.selectedLeaveType = null;
+      this.leaveTypeDisplayControl.setValue('', { emitEvent: false });
       this.filteredLeaveTypesAuto = [...this.leaveTypes];
       this.getEmployeesList(true);
     } else if (!this.is_employeeDropdown && this.is_leaveTypes) {
-      this.selectedLeaveType = this.leaveTypes[0].id;
-      this.leaveTypeDisplayControl.setValue(this.leaveTypes[0], { emitEvent: false });
+      this.selectedLeaveType = null;
+      this.leaveTypeDisplayControl.setValue('', { emitEvent: false });
       this.filteredLeaveTypesAuto = [...this.leaveTypes];
       this.actionEvent.emit({
         actionType: 'leaveType',
@@ -1249,21 +1242,13 @@ export class DynamicTableComponent implements OnInit, OnChanges, DoCheck, AfterV
     const selected = event.option.value;
     if (selected) {
       this.selectedLeaveType = selected.id;
-      this.filteredLeaveTypesAuto = [selected];
+      this.filteredLeaveTypesAuto = [...this.leaveTypes];
       this.selectLeaveTypesFunc(event);
     }
   }
 
   onLeaveTypeFocus(): void {
     this.justSelectedLeaveType = false;
-    const currentValue = this.leaveTypeDisplayControl.value;
-    if (this.selectedLeaveType && typeof currentValue !== 'string') {
-      const selectedItem = this.leaveTypes.find((item: any) => item.id === this.selectedLeaveType);
-      if (selectedItem) {
-        this.filteredLeaveTypesAuto = [selectedItem];
-        return;
-      }
-    }
     this.filteredLeaveTypesAuto = [...this.leaveTypes];
   }
 
@@ -1285,7 +1270,7 @@ export class DynamicTableComponent implements OnInit, OnChanges, DoCheck, AfterV
         const selectedItem = this.leaveTypes.find((item: any) => item.id === this.selectedLeaveType);
         if (selectedItem) {
           this.leaveTypeDisplayControl.setValue(selectedItem);
-          this.filteredLeaveTypesAuto = [selectedItem];
+          this.filteredLeaveTypesAuto = [...this.leaveTypes];
           return;
         }
       }
