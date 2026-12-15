@@ -17,7 +17,7 @@
                 class="department-chip"
                 *ngFor="let filter of departmentFilters; trackBy: trackByDepartment"
                 [class.active]="filter.value === selectedDepartment"
-                [style.--chip-color]="filter.value === 'all' ? '#1f2937' : getDepartmentColor(filter.label)"
+                [style.--chip-color]="filter.value === 'all' ? '#1f2937' : (filter.colorCode || getDepartmentColor(filter.value))"
                 (click)="onDepartmentSelect(filter)"
               >
                 <span class="dot" *ngIf="filter.value !== 'all'"></span>
@@ -80,10 +80,12 @@
       <div class="col-12 px-0">
         <div class="tree-scroll-wrapper">
           <div class="tree-canvas">
-            <div class="root-block" *ngFor="let rootNode of treeRoots; trackBy: trackByNode">
-              <ng-container
-                *ngTemplateOutlet="treeBranchTemplate; context: { $implicit: rootNode, level: 0 }"
-              ></ng-container>
+            <div class="department-section" *ngFor="let section of treeSections; trackBy: trackBySection">
+              <div class="root-block" *ngFor="let rootNode of section.roots; trackBy: trackByNode">
+                <ng-container
+                  *ngTemplateOutlet="treeBranchTemplate; context: { $implicit: rootNode, level: 0 }"
+                ></ng-container>
+              </div>
             </div>
           </div>
         </div>
@@ -96,9 +98,10 @@
   <div class="branch-node" [class.level-root]="level === 0" [class.level-assistant]="level >= 3">
     <div
       class="employee-card"
-      [style.--dept-color]="getDepartmentColor(node.department)"
+      [style.--dept-color]="node.color_code || getDepartmentColor(node.department_bucket || node.department)"
       [class.root-card]="level === 0"
       [class.compact-card]="level >= 2"
+      (click)="onEmployeeCardClick(node)"
     >
       <div class="avatar-wrapper">
         <img
@@ -128,7 +131,7 @@
     <div class="children-stage" *ngIf="hasChildren(node)" [class.chip-stage]="level >= 2">
       <ng-container *ngIf="shouldUseGridLayout(level, node); else nonGridChildrenTemplate">
         <div class="children-grid-column">
-          <div class="grid-row-link" *ngFor="let childBatch of getChildBatches(node.children, 3)">
+          <div class="grid-row-link" *ngFor="let childBatch of getChildBatches(node.children, 4)">
             <div class="grid-row-cards">
               <div class="grid-item" *ngFor="let child of childBatch; trackBy: trackByNode">
                 <ng-container

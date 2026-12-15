@@ -152,6 +152,14 @@
     width: max-content;
   }
 
+  .department-section {
+    width: fit-content;
+
+    &:not(:last-child) {
+      margin-bottom: 30px;
+    }
+  }
+
   .root-block {
     width: fit-content;
     &:not(:last-child) {
@@ -173,6 +181,9 @@
 
   .employee-card {
     --dept-color: #3b5b92;
+    position: relative;
+    z-index: 10;
+    overflow: visible;
     width: 236px;
     min-height: 64px;
     border-radius: 10px;
@@ -180,10 +191,11 @@
     border-left: 4px solid var(--dept-color);
     background: #ffffff;
     box-shadow: 0 1px 3px rgba(2, 6, 23, 0.08);
-    padding: 7px 8px 7px 10px;
+    padding: 7px 40px 7px 10px;
     display: flex;
     align-items: center;
     gap: 8px;
+    cursor: pointer;
     transition: box-shadow 0.18s ease;
 
     &:hover {
@@ -206,7 +218,7 @@
       min-height: 48px;
       border-left-width: 2px;
       border-radius: 999px;
-      padding-right: 6px;
+      padding-right: 36px;
 
       .avatar-wrapper {
         width: 28px;
@@ -222,6 +234,25 @@
       .employee-details small {
         font-size: 11px;
       }
+    }
+
+    // Keep connector layout wrappers non-interactive so they never steal hover/click from cards.
+    .branch-node,
+    .children-stage,
+    .children-column,
+    .child-link,
+    .children-grid-column,
+    .grid-row-link,
+    .grid-row-cards,
+    .grid-item,
+    .children-chips,
+    .chip-link {
+      pointer-events: none;
+    }
+
+    .employee-card,
+    .employee-card * {
+      pointer-events: auto;
     }
   }
 
@@ -287,8 +318,13 @@
   }
 
   .eye-btn {
-    width: 24px;
-    height: 24px;
+    position: absolute;
+    z-index: 20;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     border: 0;
     background: #eef4fb;
@@ -298,6 +334,15 @@
     justify-content: center;
     flex: none;
     cursor: pointer;
+    pointer-events: auto;
+    
+    &::before {
+      // Extend hover/click hit area without changing the icon visual placement.
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+    }
 
     mat-icon {
       width: 16px;
@@ -317,6 +362,7 @@
     margin-left: 24px;
 
     &::before {
+      pointer-events: none;
       content: '';
       position: absolute;
       left: -24px;
@@ -335,6 +381,7 @@
     padding-left: 24px;
 
     &::before {
+      pointer-events: none;
       content: '';
       position: absolute;
       left: 0;
@@ -353,6 +400,7 @@
     display: block;
 
     &::before {
+      pointer-events: none;
       content: '';
       position: absolute;
       left: -24px;
@@ -364,6 +412,7 @@
 
     &:first-child::after,
     &:last-child::after {
+      pointer-events: none;
       content: '';
       position: absolute;
       left: -24px;
@@ -390,6 +439,7 @@
     padding-left: 24px;
 
     &::before {
+      pointer-events: none;
       content: '';
       position: absolute;
       left: 0;
@@ -406,6 +456,7 @@
     align-items: center;
 
     &::before {
+      pointer-events: none;
       content: '';
       position: absolute;
       left: -24px;
@@ -418,7 +469,7 @@
 
   .grid-row-cards {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, max-content));
+    grid-template-columns: repeat(4, minmax(0, max-content));
     column-gap: 8px;
     row-gap: 8px;
     align-items: center;
@@ -441,6 +492,8 @@
     flex-wrap: wrap;
 
     &::before {
+      // Keep connector lines non-interactive so they never block eye button hover/click.
+      pointer-events: none;
       content: '';
       position: absolute;
       left: 0;
@@ -470,6 +523,10 @@
       &.compact-card {
         width: 204px;
       }
+    }
+
+    .grid-row-cards {
+      grid-template-columns: repeat(3, minmax(0, max-content));
     }
 
     .org-toolbar-actions {

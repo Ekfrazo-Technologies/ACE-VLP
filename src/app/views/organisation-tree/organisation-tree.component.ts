@@ -1,5 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
+import { forkJoin } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
@@ -11,6 +12,7 @@ interface DepartmentFilter {
   label: string;
   value: string;
   count: number | null;
+  colorCode?: string;
 }
 
 interface OrgTreeSummary {
@@ -19,13 +21,23 @@ interface OrgTreeSummary {
   totalManagers: number;
 }
 
+interface OrgTreeSection {
+  value: string;
+  colorCode: string;
+  roots: OrgTreeNode[];
+}
+
 interface OrgTreeNode {
   user_id: number | null;
   employee_record_id: number | null;
+  update_employee_id: number | null;
+  update_employee_url: string;
   employee_number: string;
   name: string;
   designation: string;
   department: string;
+  department_bucket: string;
+  color_code: string;
   reports_to_user_id: number | null;
   reports_to_name: string;
   profile_image_url: string;
@@ -48,6 +60,7 @@ export class OrganisationTreeComponent implements OnInit {
   selectedDepartment = 'all';
   departmentFilters: DepartmentFilter[] = [];
   treeRoots: OrgTreeNode[] = [];
+  treeSections: OrgTreeSection[] = [];
   summary: OrgTreeSummary = {
     totalEmployees: 0,
     totalDepartments: 0,
@@ -80,10 +93,10 @@ export class OrganisationTreeComponent implements OnInit {
   };
   private readonly departmentRequestParams: { [key: string]: string } = {
     all: 'all',
-    financials: 'Financials',
-    bookkeeping: 'Bookkeeping',
-    smsf: 'SMSF',
-    support: 'Support',
+    financials: 'financials',
+    bookkeeping: 'bookkeeping',
+    smsf: 'smsf',
+    support: 'support',
   };
   private readonly departmentAliases: { [key: string]: string } = {
     all: 'all',
@@ -147,20 +160,26 @@ export class OrganisationTreeComponent implements OnInit {
     this.isLoading = true;
     this.errorMessage = '';
     const department = this.resolveDepartmentParam(this.selectedDepartment);
+    if (department === 'all') {
+      this.loadViewAllOrganisationTree();
+      return;
+    }
+
     const requestDepartment = this.getRequestDepartmentValue(department);
     const url = this.buildOrgTreeUrl(requestDepartment);
-
     this.apiService
       .getData(url)
       .pipe(finalize(() => (this.isLoading = false)))
       .subscribe(
         (response: any) => {
           const normalizedRoots = this.normalizeTreeRoots(response?.tree);
-          const normalizedFilters = this.normalizeDepartmentFilters(
-            response?.filters,
-            normalizedRoots,
-          );
-          this.departmentFilters = this.buildDepartmentTabs(normalizedFilters, response?.summary);
+          if (!this.departmentFilters.length) {
+            const normalizedFilters = this.normalizeDepartmentFilters(
+              response?.filters,
+              normalizedRoots,
+            );
+            this.departmentFilters = this.buildDepartmentTabs(normalizedFilters, response?.summary);
+          }
           const currentSummary = this.normalizeSummary(
             response?.summary,
             normalizedRoots,
@@ -173,10 +192,81 @@ export class OrganisationTreeComponent implements OnInit {
           this.summary = this.overallSummary ? { ...this.overallSummary } : currentSummary;
           this.treeRoots = normalizedRoots;
           this.rebuildDepartmentColors();
+          this.treeSections = [
+            {
+              value: department,
+              colorCode: this.getDepartmentColor(department),
+              roots: normalizedRoots,
+            },
+          ];
           this.ensureSelectedDepartmentExists();
         },
         (error: any) => {
           this.treeRoots = [];
+          this.treeSections = [];
+          this.departmentFilters = this.buildDepartmentTabs([], null);
+          this.summary = {
+            totalEmployees: 0,
+            totalDepartments: 0,
+            totalManagers: 0,
+          };
+          this.overallSummary = null;
+          this.errorMessage =
+            error?.error?.detail ||
+            'Unable to load Organisation Tree. Please try again.';
+        },
+      );
+  }
+
+  private loadViewAllOrganisationTree(): void {
+    const overallRequest = this.apiService.getData(this.buildOrgTreeUrl('all'));
+    const departmentRequests: { [key: string]: any } = {};
+    this.canonicalDepartmentOrder.forEach((department: string) => {
+      const requestDepartment = this.getRequestDepartmentValue(department);
+      departmentRequests[department] = this.apiService.getData(this.buildOrgTreeUrl(requestDepartment));
+    });
+
+    forkJoin({
+      overall: overallRequest,
+      ...departmentRequests,
+    })
+      .pipe(finalize(() => (this.isLoading = false)))
+      .subscribe(
+        (responses: any) => {
+          const overallResponse = responses?.overall || {};
+          const overallRoots = this.normalizeTreeRoots(overallResponse?.tree);
+          const normalizedFilters = this.normalizeDepartmentFilters(
+            overallResponse?.filters,
+            overallRoots,
+          );
+          this.departmentFilters = this.buildDepartmentTabs(normalizedFilters, overallResponse?.summary);
+
+          const currentSummary = this.normalizeSummary(
+            overallResponse?.summary,
+            overallRoots,
+            this.departmentFilters,
+          );
+          this.overallSummary = { ...currentSummary };
+          this.summary = { ...currentSummary };
+
+          this.rebuildDepartmentColors();
+          this.treeSections = this.canonicalDepartmentOrder
+            .map((departmentKey: string) => {
+              const departmentRoots = this.normalizeTreeRoots(responses?.[departmentKey]?.tree);
+              return {
+                value: departmentKey,
+                colorCode: this.getDepartmentColor(departmentKey),
+                roots: departmentRoots,
+              };
+            })
+            .filter((section: OrgTreeSection) => section.roots.length > 0);
+
+          this.treeRoots = this.treeSections.flatMap((section: OrgTreeSection) => section.roots);
+          this.ensureSelectedDepartmentExists();
+        },
+        (error: any) => {
+          this.treeRoots = [];
+          this.treeSections = [];
           this.departmentFilters = this.buildDepartmentTabs([], null);
           this.summary = {
             totalEmployees: 0,
@@ -290,12 +380,25 @@ export class OrganisationTreeComponent implements OnInit {
 
   viewEmployee(node: OrgTreeNode, event: Event): void {
     event.stopPropagation();
-    const employeeId = this.getEmployeeRouteId(node);
-    if (!employeeId) {
-      this.apiService.showError('Employee details are not available for this record.');
-      return;
+    this.navigateToEmployee(node);
+  }
+
+  onEmployeeCardClick(node: OrgTreeNode): void {
+    this.navigateToEmployee(node);
+  }
+
+  private navigateToEmployee(node: OrgTreeNode): void {
+    const safeUrl = this.getSafeUpdateEmployeeUrl(node.update_employee_url);
+    if (safeUrl) {
+      this.router.navigateByUrl(safeUrl);
+    } else {
+      const employeeId = this.getEmployeeRouteId(node);
+      if (!employeeId) {
+        this.apiService.showError('Employee details are not available for this record.');
+        return;
+      }
+      this.router.navigate(['/settings/update-employee', employeeId]);
     }
-    this.router.navigate(['/settings/update-employee', employeeId]);
   }
 
   trackByDepartment = (index: number, filter: DepartmentFilter): string => {
@@ -304,6 +407,10 @@ export class OrganisationTreeComponent implements OnInit {
 
   trackByNode = (index: number, node: OrgTreeNode): string => {
     return this.getNodeKey(node);
+  };
+
+  trackBySection = (index: number, section: OrgTreeSection): string => {
+    return `${section.value}-${index}`;
   };
 
   private ensureSelectedDepartmentExists(): void {
@@ -335,34 +442,7 @@ export class OrganisationTreeComponent implements OnInit {
     summary: any,
   ): DepartmentFilter[] {
     const uniqueFilters = this.uniqueFilters(filters);
-    const filterMap = new Map<string, DepartmentFilter>();
-    uniqueFilters.forEach((filter: DepartmentFilter) => {
-      const key = this.resolveDepartmentParam(filter.value || filter.label);
-      if (key === 'all') {
-        return;
-      }
-      const existing = filterMap.get(key);
-      if (!existing) {
-        filterMap.set(key, {
-          value: key,
-          label: this.getCanonicalDepartmentLabel(key),
-          count: filter.count,
-        });
-        return;
-      }
-      const existingCount = existing.count || 0;
-      const nextCount = filter.count || 0;
-      existing.count = existingCount + nextCount;
-    });
-
-    const canonicalFilters = this.canonicalDepartmentOrder.map((departmentKey: string) => {
-      const detail = filterMap.get(departmentKey);
-      return {
-        label: this.getCanonicalDepartmentLabel(departmentKey),
-        value: departmentKey,
-        count: detail?.count ?? 0,
-      };
-    });
+    const orderedFilters = uniqueFilters.filter((filter: DepartmentFilter) => filter.value !== 'all');
 
     const apiTotalEmployees = this.extractNumber(summary, [
       'total_employees',
@@ -371,19 +451,21 @@ export class OrganisationTreeComponent implements OnInit {
       'total_employee_count',
       'total',
     ]);
-    const filterCountSum = canonicalFilters.reduce(
+    const filterCountSum = orderedFilters.reduce(
       (acc: number, item: DepartmentFilter) => acc + (item.count || 0),
       0,
     );
     const allCount = apiTotalEmployees || (filterCountSum > 0 ? filterCountSum : null);
+    const existingAllFilter = uniqueFilters.find((filter: DepartmentFilter) => filter.value === 'all');
 
     return [
       {
-        label: 'View All',
+        label: existingAllFilter?.label || 'View All',
         value: 'all',
         count: allCount,
+        colorCode: existingAllFilter?.colorCode,
       },
-      ...canonicalFilters,
+      ...orderedFilters,
     ];
   }
 
@@ -403,6 +485,7 @@ export class OrganisationTreeComponent implements OnInit {
             label: this.getCanonicalDepartmentLabel(value),
             value,
             count: null,
+            colorCode: '',
           };
         }
 
@@ -429,9 +512,10 @@ export class OrganisationTreeComponent implements OnInit {
         }
 
         return {
-          label: this.getCanonicalDepartmentLabel(value),
+          label: String(label).trim() || this.getCanonicalDepartmentLabel(value),
           value,
           count: count || null,
+          colorCode: this.safeText(item?.color_code || ''),
         };
       })
       .filter((item: DepartmentFilter | null) => !!item) as DepartmentFilter[];
@@ -450,8 +534,9 @@ export class OrganisationTreeComponent implements OnInit {
       if (!filterMap.has(key)) {
         filterMap.set(key, {
           label: filter.label,
-          value: filter.value,
+          value: key,
           count: filter.count,
+          colorCode: filter.colorCode,
         });
         return;
       }
@@ -459,6 +544,9 @@ export class OrganisationTreeComponent implements OnInit {
       const existing = filterMap.get(key);
       if (existing && (existing.count === null || existing.count === undefined) && filter.count !== null) {
         existing.count = filter.count;
+      }
+      if (existing && !existing.colorCode && filter.colorCode) {
+        existing.colorCode = filter.colorCode;
       }
     });
 
@@ -521,7 +609,12 @@ export class OrganisationTreeComponent implements OnInit {
           'total_employee_count',
           'total',
         ]) || calculatedEmployees,
-      totalDepartments: this.canonicalDepartmentOrder.length || calculatedDepartments,
+      totalDepartments:
+        this.extractNumber(summary, [
+          'total_departments',
+          'department_count',
+          'departments_count',
+        ]) || calculatedDepartments,
       totalManagers:
         this.extractNumber(summary, [
           'total_managers',
@@ -561,10 +654,20 @@ export class OrganisationTreeComponent implements OnInit {
       employee_record_id: this.parseNumber(
         node.employee_record_id ?? node.employee_id ?? node.id,
       ),
+      update_employee_id: this.parseNumber(node.update_employee_id),
+      update_employee_url: this.safeText(node.update_employee_url || ''),
       employee_number: this.safeText(node.employee_number || node.employee_code || '-'),
       name: this.safeText(node.name || node.employee_name || 'Unknown Employee'),
-      designation: this.safeText(node.designation || node.role || '-'),
+      designation: this.safeText(
+        node.sub_designation__sub_designation_name ||
+        node.sub_designation_name ||
+        node.designation ||
+        node.role ||
+        '-',
+      ),
       department: this.safeText(node.department || node.department_name || 'General'),
+      department_bucket: this.safeText(node.department_bucket || ''),
+      color_code: this.safeText(node.color_code || ''),
       reports_to_user_id: this.parseNumber(node.reports_to_user_id),
       reports_to_name: this.safeText(node.reports_to_name || ''),
       profile_image_url: this.safeText(node.profile_image_url || ''),
@@ -592,27 +695,50 @@ export class OrganisationTreeComponent implements OnInit {
 
   private rebuildDepartmentColors(): void {
     this.departmentColorMap.clear();
-    const departmentNames = this.departmentFilters
-      .filter((filter) => filter.value !== 'all')
-      .map((filter) => this.normalizeDepartmentValue(filter.label));
+    const departmentFilters = this.departmentFilters.filter((filter) => filter.value !== 'all');
 
-    if (!departmentNames.length) {
+    if (!departmentFilters.length) {
       this.departmentColorMap.set('general', this.departmentColorPalette[0]);
       return;
     }
 
-    departmentNames.forEach((department: string, index: number) => {
+    departmentFilters.forEach((filter: DepartmentFilter, index: number) => {
       const paletteIndex = index % this.departmentColorPalette.length;
-      this.departmentColorMap.set(department, this.departmentColorPalette[paletteIndex]);
+      const colorCode = this.safeText(filter.colorCode) || this.departmentColorPalette[paletteIndex];
+      this.departmentColorMap.set(this.normalizeDepartmentValue(filter.label), colorCode);
+      this.departmentColorMap.set(filter.value, colorCode);
     });
   }
 
   private getEmployeeRouteId(node: OrgTreeNode): number | null {
-    const preferredId = this.parseNumber(node.employee_record_id);
+    const preferredId = this.parseNumber(node.update_employee_id);
     if (preferredId) {
       return preferredId;
     }
-    return this.parseNumber(node.user_id);
+    const userId = this.parseNumber(node.user_id);
+    if (userId) {
+      return userId;
+    }
+    return this.parseNumber(node.employee_record_id);
+  }
+
+  private getSafeUpdateEmployeeUrl(updateEmployeeUrl: string): string {
+    const rawUrl = this.safeText(updateEmployeeUrl);
+    if (!rawUrl) {
+      return '';
+    }
+
+    if (/^https?:\/\//i.test(rawUrl)) {
+      try {
+        const parsedUrl = new URL(rawUrl);
+        const normalizedPath = `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`;
+        return normalizedPath || '';
+      } catch {
+        return '';
+      }
+    }
+
+    return rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`;
   }
 
   private getNodeKey(node: OrgTreeNode): string {
