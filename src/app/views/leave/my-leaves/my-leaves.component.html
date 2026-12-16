@@ -104,16 +104,15 @@
                 <td>{{item.from_date | dateFormater}} - {{item.to_date | dateFormater}}</td>
                 <td>{{item.number_of_leaves_applying_for}}</td>
                 <td>{{item.created_datetime | dateFormater}}</td>
-                <td *ngIf="item.status === 'Pending'"><span style="background: #ffface; color: #978419;"
-                    class="p-2 rounded">PENDING</span></td>
-                <td *ngIf="item.status === 'approved'"><span style="background: #dcfce7; color: #15803d;"
-                    class="p-2 rounded">APPROVED</span></td>
-                <td *ngIf="item.status === 'rejected'"><span style="background:#fee2e2; color: #b91c1c;"
-                    class="p-2 rounded">REJECTED</span></td>
-                <td *ngIf="item.status === 'cancelled'"><span style="background:#e0e0e0; color: #d74c4c;"
-                    class="p-2 rounded">CANCELLED</span></td>
-                <td *ngIf="item.status === 'cancel request sent'"><span style="background:#e0e0e0; color: #d74c4c;"
-                    class="p-2 rounded">CANCEL REQUEST SENT</span></td>
+                <td [ngSwitch]="(item.status || '').toLowerCase().trim()">
+                  <span *ngSwitchCase="'pending'" style="background: #ffface; color: #978419;" class="p-2 rounded">PENDING</span>
+                  <span *ngSwitchCase="'approved'" style="background: #dcfce7; color: #15803d;" class="p-2 rounded">APPROVED</span>
+                  <span *ngSwitchCase="'rejected'" style="background:#fee2e2; color: #b91c1c;" class="p-2 rounded">REJECTED</span>
+                  <span *ngSwitchCase="'cancelled'" style="background:#e0e0e0; color: #d74c4c;" class="p-2 rounded">CANCELLED</span>
+                  <span *ngSwitchCase="'cancel request sent'" style="background:#e0e0e0; color: #d74c4c;" class="p-2 rounded">CANCEL REQUEST SENT</span>
+                  <span *ngSwitchCase="'cancellation rejected'" style="background:#fee2e2; color: #b91c1c;" class="p-2 rounded">CANCELLATION REJECTED</span>
+                  <span *ngSwitchDefault class="p-2 rounded">{{ (item.status || '-') | uppercase }}</span>
+                </td>
                 <td>{{item?.message}}</td>
                 <td>{{item?.rejected_reason || '-'}}</td>
                 <td>
