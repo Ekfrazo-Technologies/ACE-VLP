@@ -1,3 +1,10 @@
 ::ng-deep .mat-raised-button.mat-button-disabled.mat-button-disabled{
 background-color: rgba(0, 0, 0, .12) !important;
 }
+
+.worked-session-form {
+  max-height: 60vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+}
