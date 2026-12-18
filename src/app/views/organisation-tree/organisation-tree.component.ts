@@ -1,6 +1,5 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { finalize } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
@@ -49,7 +48,7 @@ interface OrgTreeNode {
   templateUrl: './organisation-tree.component.html',
   styleUrls: ['./organisation-tree.component.scss'],
 })
-export class OrganisationTreeComponent implements OnInit {
+export class OrganisationTreeComponent implements OnInit, OnDestroy {
   BreadCrumbsTitle: string = 'Organisation Tree';
   userId: string | null = null;
   userRole: string = '';
@@ -84,7 +83,6 @@ export class OrganisationTreeComponent implements OnInit {
     'smsf',
     'support',
   ];
-  private readonly canonicalDepartmentOrder = ['financials', 'bookkeeping', 'smsf', 'support'];
   private readonly canonicalDepartmentLabels: { [key: string]: string } = {
     financials: 'Financials',
     bookkeeping: 'Bookkeeping',
@@ -111,6 +109,8 @@ export class OrganisationTreeComponent implements OnInit {
   };
   private departmentColorMap = new Map<string, string>();
   imageLoadFailures = new Set<string>();
+  private readonly layoutHeaderCollapseClass = 'org-tree-header-collapse';
+  private pdfExportLibsPromise: Promise<{ html2canvas: any; jsPDF: any }> | null = null;
 
   constructor(
     private apiService: ApiserviceService,
@@ -121,11 +121,32 @@ export class OrganisationTreeComponent implements OnInit {
   ) {
     this.userId = sessionStorage.getItem('user_id');
     this.userRole = (sessionStorage.getItem('user_role_name') || '').toLowerCase();
-    this.commonService.setTitle(this.BreadCrumbsTitle);
+    this.commonService.setTitle('');
   }
 
   ngOnInit(): void {
+    document.body.classList.add('org-tree-page-active');
+    this.toggleLayoutHeaderCollapse(true);
     this.getModuleAccess();
+  }
+
+  ngOnDestroy(): void {
+    document.body.classList.remove('org-tree-page-active');
+    this.toggleLayoutHeaderCollapse(false);
+  }
+
+  private toggleLayoutHeaderCollapse(enable: boolean): void {
+    const headerCard = document.querySelector('.default-header-card > mat-card.header-card');
+    if (!headerCard) {
+      return;
+    }
+
+    if (enable) {
+      headerCard.classList.add(this.layoutHeaderCollapseClass);
+      return;
+    }
+
+    headerCard.classList.remove(this.layoutHeaderCollapseClass);
   }
 
   getModuleAccess(): void {
@@ -146,6 +167,7 @@ export class OrganisationTreeComponent implements OnInit {
           return;
         }
 
+        this.schedulePdfExportWarmup();
         this.loadOrganisationTree();
       },
       (error: any) => {
@@ -172,7 +194,7 @@ export class OrganisationTreeComponent implements OnInit {
       .pipe(finalize(() => (this.isLoading = false)))
       .subscribe(
         (response: any) => {
-          const normalizedRoots = this.normalizeTreeRoots(response?.tree);
+          const normalizedRoots = this.normalizeTreeRoots(response?.tree, department);
           if (!this.departmentFilters.length) {
             const normalizedFilters = this.normalizeDepartmentFilters(
               response?.filters,
@@ -219,22 +241,13 @@ export class OrganisationTreeComponent implements OnInit {
   }
 
   private loadViewAllOrganisationTree(): void {
-    const overallRequest = this.apiService.getData(this.buildOrgTreeUrl('all'));
-    const departmentRequests: { [key: string]: any } = {};
-    this.canonicalDepartmentOrder.forEach((department: string) => {
-      const requestDepartment = this.getRequestDepartmentValue(department);
-      departmentRequests[department] = this.apiService.getData(this.buildOrgTreeUrl(requestDepartment));
-    });
-
-    forkJoin({
-      overall: overallRequest,
-      ...departmentRequests,
-    })
+    this.apiService
+      .getData(this.buildOrgTreeUrl('all'))
       .pipe(finalize(() => (this.isLoading = false)))
       .subscribe(
-        (responses: any) => {
-          const overallResponse = responses?.overall || {};
-          const overallRoots = this.normalizeTreeRoots(overallResponse?.tree);
+        (response: any) => {
+          const overallResponse = response || {};
+          const overallRoots = this.normalizeTreeRoots(overallResponse?.tree, 'all');
           const normalizedFilters = this.normalizeDepartmentFilters(
             overallResponse?.filters,
             overallRoots,
@@ -250,18 +263,14 @@ export class OrganisationTreeComponent implements OnInit {
           this.summary = { ...currentSummary };
 
           this.rebuildDepartmentColors();
-          this.treeSections = this.canonicalDepartmentOrder
-            .map((departmentKey: string) => {
-              const departmentRoots = this.normalizeTreeRoots(responses?.[departmentKey]?.tree);
-              return {
-                value: departmentKey,
-                colorCode: this.getDepartmentColor(departmentKey),
-                roots: departmentRoots,
-              };
-            })
-            .filter((section: OrgTreeSection) => section.roots.length > 0);
-
-          this.treeRoots = this.treeSections.flatMap((section: OrgTreeSection) => section.roots);
+          this.treeSections = [
+            {
+              value: 'all',
+              colorCode: this.getDepartmentColor('all'),
+              roots: overallRoots,
+            },
+          ];
+          this.treeRoots = overallRoots;
           this.ensureSelectedDepartmentExists();
         },
         (error: any) => {
@@ -331,25 +340,130 @@ export class OrganisationTreeComponent implements OnInit {
       );
   }
 
+  async downloadOrgTreePdf(): Promise<void> {
+    if (this.isDownloading || !this.hasViewAccess || !this.treeRoots.length) {
+      return;
+    }
+
+    this.isDownloading = true;
+    let exportClone: HTMLElement | null = null;
+    try {
+      await this.waitForUiUpdate();
+      await this.waitForFonts();
+      const { html2canvas, jsPDF } = await this.loadPdfExportLibs();
+
+      const treeCanvas = document.querySelector('.org-tree-page .tree-canvas') as HTMLElement | null;
+      const orgTreePage = document.querySelector('.org-tree-page') as HTMLElement | null;
+      if (!treeCanvas || !orgTreePage) {
+        this.apiService.showError('Unable to prepare organisation tree PDF for download.');
+        return;
+      }
+
+      exportClone = this.buildExportClone(treeCanvas);
+      orgTreePage.appendChild(exportClone);
+
+      await this.prepareCloneImages(exportClone);
+
+      const surface = exportClone.querySelector('.org-export-surface') as HTMLElement | null;
+      if (!surface) {
+        this.apiService.showError('Unable to prepare organisation tree export surface.');
+        return;
+      }
+
+      const captureWidth = Math.ceil(surface.scrollWidth);
+      const captureHeight = Math.ceil(surface.scrollHeight);
+      const captureScale = this.getCaptureScale(captureWidth, captureHeight);
+      if (captureScale < 1) {
+        this.apiService.showError(
+          'This tree is too large to export. Please apply a department filter and try again.',
+        );
+        return;
+      }
+
+      const canvas = await html2canvas(surface, {
+        width: captureWidth,
+        height: captureHeight,
+        scale: captureScale,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: '#f5f8ff',
+        scrollX: 0,
+        scrollY: 0,
+      });
+
+      const imageData = canvas.toDataURL('image/png');
+      const pageLimit = 14400;
+      const widthScale = Math.min(1, pageLimit / captureWidth);
+      const scaledWidth = captureWidth * widthScale;
+      const scaledHeight = captureHeight * widthScale;
+      const fileName = this.buildDownloadFileName('pdf');
+
+      if (scaledHeight <= pageLimit) {
+        const pdf = new jsPDF({
+          orientation: scaledWidth >= scaledHeight ? 'landscape' : 'portrait',
+          unit: 'px',
+          format: [scaledWidth, scaledHeight],
+          compress: true,
+        });
+        pdf.addImage(imageData, 'PNG', 0, 0, scaledWidth, scaledHeight, undefined, 'NONE');
+        pdf.save(fileName);
+        this.apiService.showSuccess(
+          `Downloaded PDF successfully (${Math.round(scaledWidth)}x${Math.round(scaledHeight)}, scale ${captureScale.toFixed(2)}).`,
+        );
+        return;
+      }
+
+      const maxSliceHeight = Math.floor(pageLimit / widthScale);
+      const slices = this.computePdfSlices(surface, captureHeight, maxSliceHeight);
+      if (!slices.length) {
+        this.apiService.showError('Unable to split organisation tree for PDF export.');
+        return;
+      }
+
+      const firstSliceHeight = (slices[0].end - slices[0].start) * widthScale;
+      const pdf = new jsPDF({
+        orientation: scaledWidth >= firstSliceHeight ? 'landscape' : 'portrait',
+        unit: 'px',
+        format: [scaledWidth, firstSliceHeight],
+        compress: true,
+      });
+
+      slices.forEach((slice, index) => {
+        if (index > 0) {
+          const pageHeight = (slice.end - slice.start) * widthScale;
+          pdf.addPage([scaledWidth, pageHeight], scaledWidth >= pageHeight ? 'landscape' : 'portrait');
+        }
+
+        pdf.addImage(
+          imageData,
+          'PNG',
+          0,
+          -slice.start * widthScale,
+          scaledWidth,
+          scaledHeight,
+          undefined,
+          'NONE',
+        );
+      });
+
+      pdf.save(fileName);
+      this.apiService.showSuccess(
+        `Downloaded PDF in ${slices.length} page(s). Applied pagination to fit PDF size limits.`,
+      );
+    } catch (error: any) {
+      this.apiService.showError(
+        error?.message || 'Failed to generate organisation tree PDF. Please try again.',
+      );
+    } finally {
+      if (exportClone?.parentNode) {
+        exportClone.parentNode.removeChild(exportClone);
+      }
+      this.isDownloading = false;
+    }
+  }
+
   hasChildren(node: OrgTreeNode): boolean {
     return !!node?.children?.length;
-  }
-
-  shouldUseGridLayout(level: number, node: OrgTreeNode): boolean {
-    return level === 1 && (node?.children?.length || 0) > 4;
-  }
-
-  getChildBatches(children: OrgTreeNode[], batchSize: number = 3): OrgTreeNode[][] {
-    if (!Array.isArray(children) || children.length === 0) {
-      return [];
-    }
-
-    const size = Math.max(1, batchSize);
-    const batches: OrgTreeNode[][] = [];
-    for (let index = 0; index < children.length; index += size) {
-      batches.push(children.slice(index, index + size));
-    }
-    return batches;
   }
 
   getDepartmentColor(department: string): string {
@@ -376,11 +490,6 @@ export class OrganisationTreeComponent implements OnInit {
 
   onImageError(node: OrgTreeNode): void {
     this.imageLoadFailures.add(this.getNodeKey(node));
-  }
-
-  viewEmployee(node: OrgTreeNode, event: Event): void {
-    event.stopPropagation();
-    this.navigateToEmployee(node);
   }
 
   onEmployeeCardClick(node: OrgTreeNode): void {
@@ -422,11 +531,13 @@ export class OrganisationTreeComponent implements OnInit {
     }
   }
 
-  private buildDownloadFileName(format: 'csv'): string {
-    const departmentLabel = this.getSelectedDepartmentLabel();
-    const safeDepartment = this.normalizeDepartmentValue(departmentLabel);
+  private buildDownloadFileName(format: 'csv' | 'pdf'): string {
+    const safeDepartment = this.getSelectedFilterSlug();
     const dateStamp = new Date().toISOString().slice(0, 10);
-    const baseName = `employee-details-${safeDepartment}-${dateStamp}`;
+    const baseName =
+      format === 'pdf'
+        ? `organisation-tree-${safeDepartment}-${dateStamp}`
+        : `employee-details-${safeDepartment}-${dateStamp}`;
     return `${baseName}.${format}`;
   }
 
@@ -435,6 +546,254 @@ export class OrganisationTreeComponent implements OnInit {
       (filter) => filter.value === this.selectedDepartment,
     );
     return selected?.label || 'all';
+  }
+
+  private getSelectedFilterSlug(): string {
+    const selected = this.resolveDepartmentParam(this.selectedDepartment);
+    if (selected === 'all') {
+      return 'view-all';
+    }
+    return this.normalizeDepartmentValue(selected).replace(/_/g, '-');
+  }
+
+  private buildExportClone(treeCanvas: HTMLElement): HTMLElement {
+    const selectedLabel = this.getSelectedDepartmentLabel();
+    const treeClone = treeCanvas.cloneNode(true) as HTMLElement;
+    treeClone.classList.add('org-export-tree-canvas');
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'org-export-clone';
+    wrapper.style.cssText =
+      'position:fixed;left:-20000px;top:-20000px;opacity:0;pointer-events:none;z-index:-1;';
+    wrapper.innerHTML = `
+      <div class="org-export-surface">
+        <div class="org-export-header">
+          <div class="org-export-header-main">
+            <h1>Organisation Tree</h1>
+            <p>Department: ${selectedLabel}</p>
+          </div>
+        </div>
+        <div class="org-export-tree"></div>
+      </div>
+    `;
+
+    const surface = wrapper.querySelector('.org-export-surface') as HTMLElement | null;
+    if (surface) {
+      surface.style.cssText =
+        'display:inline-flex;flex-direction:column;gap:16px;width:max-content;background:#f5f8ff;color:#0f172a;padding:40px;border-radius:12px;';
+    }
+
+    const header = wrapper.querySelector('.org-export-header') as HTMLElement | null;
+    if (header) {
+      header.style.cssText =
+        'display:flex;align-items:center;background:#ffffff;border:1px solid #dce5f2;border-radius:10px;padding:14px 18px;';
+      const heading = header.querySelector('h1') as HTMLElement | null;
+      if (heading) {
+        heading.style.cssText = 'margin:0;font-size:30px;line-height:1.15;font-weight:700;color:#0f172a;';
+      }
+      const subtitle = header.querySelector('p') as HTMLElement | null;
+      if (subtitle) {
+        subtitle.style.cssText = 'margin:6px 0 0;font-size:15px;line-height:1.25;color:#334155;font-weight:600;';
+      }
+    }
+
+    const treeHolder = wrapper.querySelector('.org-export-tree') as HTMLElement;
+    treeHolder.style.cssText =
+      'background:#e9f4ff;border:1px solid #d5e5f7;border-radius:10px;padding:14px;width:max-content;';
+    treeHolder.appendChild(treeClone);
+
+    treeClone.style.cssText =
+      'width:max-content;min-width:max-content;max-width:none;overflow:visible;padding-right:20px;';
+
+    const cards = Array.from(wrapper.querySelectorAll('.employee-card')) as HTMLElement[];
+    cards.forEach((card: HTMLElement) => {
+      card.setAttribute('tabindex', '-1');
+      card.removeAttribute('ng-reflect-ngb-tooltip');
+      card.style.cursor = 'default';
+    });
+
+    return wrapper;
+  }
+
+  private async prepareCloneImages(exportClone: HTMLElement): Promise<void> {
+    const avatarImages = Array.from(exportClone.querySelectorAll('.avatar-wrapper img')) as HTMLImageElement[];
+    const imageTasks = avatarImages.map((img: HTMLImageElement) => this.ensureImageForExport(img));
+    await Promise.all(imageTasks);
+  }
+
+  private async ensureImageForExport(img: HTMLImageElement): Promise<void> {
+    const source = img.currentSrc || img.src || '';
+    if (!source) {
+      this.replaceImageWithInitials(img);
+      return;
+    }
+
+    const canUse = await this.canLoadImageForCanvas(source);
+    if (!canUse) {
+      this.replaceImageWithInitials(img);
+      return;
+    }
+
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+  }
+
+  private canLoadImageForCanvas(source: string): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      const testImage = new Image();
+      const timeoutId = window.setTimeout(() => resolve(false), 5000);
+      testImage.onload = () => {
+        window.clearTimeout(timeoutId);
+        resolve(true);
+      };
+      testImage.onerror = () => {
+        window.clearTimeout(timeoutId);
+        resolve(false);
+      };
+      testImage.crossOrigin = 'anonymous';
+      testImage.src = source;
+    });
+  }
+
+  private replaceImageWithInitials(img: HTMLImageElement): void {
+    const parent = img.parentElement as HTMLElement | null;
+    if (!parent) {
+      return;
+    }
+
+    const existingInitials = parent.querySelector('span');
+    if (existingInitials) {
+      img.remove();
+      return;
+    }
+
+    const initials = document.createElement('span');
+    initials.textContent = this.getAvatarInitials(img.alt || '');
+    parent.appendChild(initials);
+    img.remove();
+  }
+
+  private getCaptureScale(width: number, height: number): number {
+    if (width <= 0 || height <= 0) {
+      return 0;
+    }
+
+    const maxSide = 16384;
+    const maxArea = 268000000;
+    const rawArea = width * height;
+    const sideScale = Math.min(maxSide / width, maxSide / height);
+    const areaScale = Math.sqrt(maxArea / (width * height));
+    const deviceScale =
+      typeof window !== 'undefined' && window.devicePixelRatio
+        ? Math.max(1, window.devicePixelRatio)
+        : 1;
+    let qualityCap = 2;
+    if (rawArea <= 2_500_000) {
+      qualityCap = 3.2;
+    } else if (rawArea <= 5_000_000) {
+      qualityCap = 2.8;
+    } else if (rawArea <= 9_000_000) {
+      qualityCap = 2.4;
+    }
+
+    const preferredScale = Math.max(1, Math.min(qualityCap, Math.max(2, deviceScale)));
+    const scale = Math.min(preferredScale, sideScale, areaScale);
+    if (!Number.isFinite(scale) || scale < 1) {
+      return 0;
+    }
+
+    return Math.max(1, Number(scale.toFixed(2)));
+  }
+
+  private async waitForFonts(): Promise<void> {
+    const fontSet = (document as any).fonts;
+    if (fontSet && fontSet.ready) {
+      await fontSet.ready;
+    }
+  }
+
+  private waitForUiUpdate(): Promise<void> {
+    return new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
+  }
+
+  private loadPdfExportLibs(): Promise<{ html2canvas: any; jsPDF: any }> {
+    if (!this.pdfExportLibsPromise) {
+      this.pdfExportLibsPromise = Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]).then(([html2canvasModule, jspdfModule]) => ({
+        html2canvas: html2canvasModule.default,
+        jsPDF: jspdfModule.jsPDF,
+      }));
+    }
+
+    return this.pdfExportLibsPromise;
+  }
+
+  private schedulePdfExportWarmup(): void {
+    const warmup = () => {
+      this.loadPdfExportLibs().catch(() => {
+        this.pdfExportLibsPromise = null;
+      });
+    };
+
+    const win = window as any;
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(() => warmup(), { timeout: 2000 });
+      return;
+    }
+
+    setTimeout(() => warmup(), 1200);
+  }
+
+  private computePdfSlices(
+    surface: HTMLElement,
+    totalHeight: number,
+    maxSliceHeight: number,
+  ): Array<{ start: number; end: number }> {
+    if (totalHeight <= 0 || maxSliceHeight <= 0) {
+      return [];
+    }
+
+    const boundaries = new Set<number>([0, totalHeight]);
+    const surfaceRect = surface.getBoundingClientRect();
+    const rowNodes = Array.from(surface.querySelectorAll('.org-export-tree .branch-node')) as HTMLElement[];
+
+    rowNodes.forEach((node: HTMLElement) => {
+      const rect = node.getBoundingClientRect();
+      const top = Math.max(0, Math.floor(rect.top - surfaceRect.top));
+      const bottom = Math.min(totalHeight, Math.ceil(rect.bottom - surfaceRect.top));
+      boundaries.add(top);
+      boundaries.add(bottom);
+    });
+
+    const sortedBoundaries = Array.from(boundaries.values()).sort((a: number, b: number) => a - b);
+    const slices: Array<{ start: number; end: number }> = [];
+    let start = 0;
+
+    while (start < totalHeight) {
+      const target = Math.min(totalHeight, start + maxSliceHeight);
+      let cut = target;
+
+      for (let index = sortedBoundaries.length - 1; index >= 0; index--) {
+        const boundary = sortedBoundaries[index];
+        if (boundary > start + 40 && boundary <= target) {
+          cut = boundary;
+          break;
+        }
+      }
+
+      if (cut <= start) {
+        cut = target;
+      }
+
+      slices.push({ start, end: cut });
+      start = cut;
+    }
+
+    return slices;
   }
 
   private buildDepartmentTabs(
@@ -624,29 +983,43 @@ export class OrganisationTreeComponent implements OnInit {
     };
   }
 
-  private normalizeTreeRoots(tree: any): OrgTreeNode[] {
+  private normalizeTreeRoots(tree: any, departmentFilter: string = 'all'): OrgTreeNode[] {
     if (!tree) {
       return [];
     }
 
+    let roots: OrgTreeNode[] = [];
+
     if (Array.isArray(tree)) {
-      return tree
-        .map((node: any) => this.normalizeNode(node))
+      roots = tree
+        .map((node: any) => this.normalizeNode(node, new Set<string>()))
         .filter((node: OrgTreeNode | null) => !!node) as OrgTreeNode[];
+    } else {
+      const normalizedNode = this.normalizeNode(tree, new Set<string>());
+      roots = normalizedNode ? [normalizedNode] : [];
     }
 
-    const normalizedNode = this.normalizeNode(tree);
-    return normalizedNode ? [normalizedNode] : [];
+    return this.filterTreeByDepartment(roots, departmentFilter);
   }
 
-  private normalizeNode(node: any): OrgTreeNode | null {
+  private normalizeNode(node: any, ancestors: Set<string>): OrgTreeNode | null {
     if (!node || typeof node !== 'object') {
       return null;
     }
 
+    const identity = this.getRawNodeIdentity(node);
+    if (identity && ancestors.has(identity)) {
+      return null;
+    }
+
+    const nextAncestors = new Set(ancestors);
+    if (identity) {
+      nextAncestors.add(identity);
+    }
+
     const childrenRaw = Array.isArray(node.children) ? node.children : [];
     const children = childrenRaw
-      .map((child: any) => this.normalizeNode(child))
+      .map((child: any) => this.normalizeNode(child, nextAncestors))
       .filter((child: OrgTreeNode | null) => !!child) as OrgTreeNode[];
 
     return {
@@ -673,6 +1046,51 @@ export class OrganisationTreeComponent implements OnInit {
       profile_image_url: this.safeText(node.profile_image_url || ''),
       children,
     };
+  }
+
+  private filterTreeByDepartment(roots: OrgTreeNode[], departmentFilter: string): OrgTreeNode[] {
+    const normalizedDepartment = this.resolveDepartmentParam(departmentFilter);
+    if (normalizedDepartment === 'all') {
+      return roots;
+    }
+
+    return roots.flatMap((root) =>
+      this.filterNodeForDepartment(root, normalizedDepartment, new Set<string>()),
+    );
+  }
+
+  private filterNodeForDepartment(
+    node: OrgTreeNode,
+    departmentFilter: string,
+    ancestors: Set<string>,
+  ): OrgTreeNode[] {
+    const nodeKey = this.getNodeKey(node);
+    if (ancestors.has(nodeKey)) {
+      return [];
+    }
+
+    const nextAncestors = new Set(ancestors);
+    nextAncestors.add(nodeKey);
+
+    const visibleChildren = (node.children || []).flatMap((child: OrgTreeNode) =>
+      this.filterNodeForDepartment(child, departmentFilter, nextAncestors),
+    );
+    const nodeDepartment = this.resolveDepartmentParam(node.department_bucket || node.department);
+
+    if (nodeDepartment === departmentFilter) {
+      return [{ ...node, children: visibleChildren }];
+    }
+
+    if (this.isManagingDirectorNode(node) && visibleChildren.length > 0) {
+      return [{ ...node, children: visibleChildren }];
+    }
+
+    return visibleChildren;
+  }
+
+  private isManagingDirectorNode(node: OrgTreeNode): boolean {
+    const designation = this.safeText(node?.designation).toLowerCase();
+    return designation.includes('managing director');
   }
 
   private flattenTree(roots: OrgTreeNode[]): OrgTreeNode[] {
@@ -744,6 +1162,31 @@ export class OrganisationTreeComponent implements OnInit {
   private getNodeKey(node: OrgTreeNode): string {
     const routeId = this.getEmployeeRouteId(node);
     return String(routeId || `${node?.name}-${node?.employee_number}`);
+  }
+
+  private getRawNodeIdentity(node: any): string {
+    const userId = this.parseNumber(node?.user_id);
+    if (userId) {
+      return `user-${userId}`;
+    }
+
+    const updateEmployeeId = this.parseNumber(node?.update_employee_id);
+    if (updateEmployeeId) {
+      return `update-${updateEmployeeId}`;
+    }
+
+    const employeeRecordId = this.parseNumber(node?.employee_record_id ?? node?.employee_id ?? node?.id);
+    if (employeeRecordId) {
+      return `employee-${employeeRecordId}`;
+    }
+
+    const employeeNumber = this.safeText(node?.employee_number || node?.employee_code);
+    const name = this.safeText(node?.name || node?.employee_name);
+    if (employeeNumber || name) {
+      return `fallback-${employeeNumber}-${name}`;
+    }
+
+    return '';
   }
 
   private parseNumber(value: any): number | null {
