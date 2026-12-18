@@ -1,22 +1,45 @@
 .org-tree-page {
+  margin-top: 8px;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+
+  .settings-table-bg {
+    margin-top: 0 !important;
+    padding: 0 8px 8px !important;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
   .org-sticky-nav {
     position: sticky;
     top: 0;
     z-index: 60;
     margin-top: 0;
-    padding-top: 8px !important;
-    padding-bottom: 8px !important;
+    margin-bottom: 0;
+    padding-top: 2px !important;
+    padding-bottom: 6px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
     background: #e9f4ff;
     opacity: 1;
     border-bottom: 1px solid #d5e5f7;
     box-shadow: 0 1px 0 rgba(148, 163, 184, 0.18);
+    border-radius: 6px 6px 0 0;
   }
 
   .org-title {
-    font-size: 26px;
+    font-size: 20px;
     font-weight: 700;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     color: #14181f;
-    line-height: 1.15;
+    line-height: 1.1;
+    margin: 0;
   }
 
   .org-summary {
@@ -30,6 +53,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
+    padding: 4px 10px;
   }
 
   .org-toolbar {
@@ -41,7 +65,11 @@
   }
 
   .org-heading {
-    flex: 1 1 320px;
+    flex: 1 1 380px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 2px 0;
   }
 
   .org-toolbar-actions {
@@ -140,9 +168,22 @@
   }
 
   .tree-scroll-wrapper {
-    max-height: calc(100vh - 230px);
+    max-height: none;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: auto;
-    padding-bottom: 12px;
+    padding-bottom: 8px;
+    margin-top: 0;
+  }
+
+  .tree-content-row {
+    flex: 1 1 auto;
+    min-height: 0;
+
+    > .col-12 {
+      display: flex;
+      min-height: 0;
+    }
   }
 
   .tree-canvas {
@@ -175,23 +216,19 @@
     position: relative;
   }
 
-  .level-assistant {
-    min-height: 36px;
-  }
-
   .employee-card {
     --dept-color: #3b5b92;
     position: relative;
     z-index: 10;
     overflow: visible;
-    width: 236px;
-    min-height: 64px;
+    width: 254px;
+    min-height: 56px;
     border-radius: 10px;
     border: 1px solid #d9e1ee;
     border-left: 4px solid var(--dept-color);
     background: #ffffff;
     box-shadow: 0 1px 3px rgba(2, 6, 23, 0.08);
-    padding: 7px 40px 7px 10px;
+    padding: 5px 10px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -202,10 +239,15 @@
       box-shadow: 0 3px 12px rgba(15, 23, 42, 0.12);
     }
 
+    &:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
+
     &.root-card {
       border-left: 0;
-      width: 262px;
-      min-height: 68px;
+      width: 284px;
+      min-height: 60px;
       background: #ffffff;
 
       .avatar-wrapper {
@@ -213,47 +255,19 @@
       }
     }
 
-    &.compact-card {
-      width: 210px;
-      min-height: 48px;
-      border-left-width: 2px;
-      border-radius: 999px;
-      padding-right: 36px;
+  }
 
-      .avatar-wrapper {
-        width: 28px;
-        height: 28px;
-        font-size: 10px;
-      }
+  // Keep connector/layout wrappers non-interactive so they never steal hover/click from cards.
+  .branch-node,
+  .children-stage,
+  .children-column,
+  .child-link {
+    pointer-events: none;
+  }
 
-      .employee-details b {
-        font-size: 13px;
-      }
-
-      .employee-details span,
-      .employee-details small {
-        font-size: 11px;
-      }
-    }
-
-    // Keep connector layout wrappers non-interactive so they never steal hover/click from cards.
-    .branch-node,
-    .children-stage,
-    .children-column,
-    .child-link,
-    .children-grid-column,
-    .grid-row-link,
-    .grid-row-cards,
-    .grid-item,
-    .children-chips,
-    .chip-link {
-      pointer-events: none;
-    }
-
-    .employee-card,
-    .employee-card * {
-      pointer-events: auto;
-    }
+  .employee-card,
+  .employee-card * {
+    pointer-events: auto;
   }
 
   .avatar-wrapper {
@@ -314,46 +328,6 @@
       white-space: nowrap;
       text-overflow: ellipsis;
       overflow: hidden;
-    }
-  }
-
-  .eye-btn {
-    position: absolute;
-    z-index: 20;
-    right: 6px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: 0;
-    background: #eef4fb;
-    color: #334155;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    cursor: pointer;
-    pointer-events: auto;
-    
-    &::before {
-      // Extend hover/click hit area without changing the icon visual placement.
-      content: '';
-      position: absolute;
-      inset: -6px;
-      border-radius: 50%;
-    }
-
-    mat-icon {
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-      line-height: 16px;
-    }
-
-    &:hover {
-      color: var(--dept-color);
-      background: #e2ecf8;
     }
   }
 
@@ -431,83 +405,6 @@
     }
   }
 
-  .children-grid-column {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-left: 24px;
-
-    &::before {
-      pointer-events: none;
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 22px;
-      bottom: 22px;
-      border-left: 1px solid #b9c1d0;
-    }
-  }
-
-  .grid-row-link {
-    position: relative;
-    min-height: 48px;
-    display: flex;
-    align-items: center;
-
-    &::before {
-      pointer-events: none;
-      content: '';
-      position: absolute;
-      left: -24px;
-      top: 50%;
-      width: 24px;
-      border-top: 1px solid #b9c1d0;
-      transform: translateY(-50%);
-    }
-  }
-
-  .grid-row-cards {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, max-content));
-    column-gap: 8px;
-    row-gap: 8px;
-    align-items: center;
-  }
-
-  .grid-item {
-    display: inline-flex;
-  }
-
-  .chip-stage {
-    margin-left: 0;
-  }
-
-  .children-chips {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding-left: 20px;
-    flex-wrap: wrap;
-
-    &::before {
-      // Keep connector lines non-interactive so they never block eye button hover/click.
-      pointer-events: none;
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 50%;
-      width: 18px;
-      border-top: 1px dashed #b9c1d0;
-      transform: translateY(-50%);
-    }
-  }
-
-  .chip-link {
-    display: inline-flex;
-  }
-
   @media (max-width: 1200px) {
     .org-title {
       font-size: 23px;
@@ -518,15 +415,8 @@
     }
 
     .employee-card {
-      width: 228px;
-
-      &.compact-card {
-        width: 204px;
-      }
-    }
-
-    .grid-row-cards {
-      grid-template-columns: repeat(3, minmax(0, max-content));
+      width: 244px;
+      min-height: 54px;
     }
 
     .org-toolbar-actions {
@@ -561,15 +451,11 @@
     }
 
     .employee-card {
-      width: 214px;
-      min-height: 64px;
+      width: 230px;
+      min-height: 52px;
 
       &.root-card {
-        width: 244px;
-      }
-
-      &.compact-card {
-        width: 190px;
+        width: 260px;
       }
     }
 
@@ -579,25 +465,6 @@
 
     .children-column {
       padding-left: 22px;
-    }
-
-    .children-grid-column {
-      padding-left: 22px;
-
-      &::before {
-        left: 0;
-      }
-    }
-
-    .grid-row-link::before {
-      left: -22px;
-      width: 22px;
-    }
-
-    .grid-row-cards {
-      grid-template-columns: repeat(2, minmax(0, max-content));
-      column-gap: 8px;
-      row-gap: 8px;
     }
 
     .child-link::before {

@@ -104,6 +104,16 @@ body {
     box-shadow: none !important;
   }
  }
+
+ body.org-tree-page-active .default-header-card mat-card.header-card {
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  box-shadow: none !important;
+ }
  /* position */
  .toast-center-center {
    top: 50%;
