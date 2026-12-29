@@ -182,43 +182,32 @@ export class OrganisationTreeComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.errorMessage = '';
     const department = this.resolveDepartmentParam(this.selectedDepartment);
-    if (department === 'all') {
-      this.loadViewAllOrganisationTree();
-      return;
-    }
-
-    const requestDepartment = this.getRequestDepartmentValue(department);
-    const url = this.buildOrgTreeUrl(requestDepartment);
     this.apiService
-      .getData(url)
+      .getData(this.buildOrgTreeUrl('all'))
       .pipe(finalize(() => (this.isLoading = false)))
       .subscribe(
         (response: any) => {
-          const normalizedRoots = this.normalizeTreeRoots(response?.tree, department);
-          if (!this.departmentFilters.length) {
-            const normalizedFilters = this.normalizeDepartmentFilters(
-              response?.filters,
-              normalizedRoots,
-            );
-            this.departmentFilters = this.buildDepartmentTabs(normalizedFilters, response?.summary);
-          }
+          const overallRoots = this.normalizeTreeRoots(response?.tree, 'all');
+          const normalizedFilters = this.normalizeDepartmentFilters(response?.filters, overallRoots);
+          this.departmentFilters = this.buildDepartmentTabs(normalizedFilters, response?.summary);
           const currentSummary = this.normalizeSummary(
             response?.summary,
-            normalizedRoots,
+            overallRoots,
             this.departmentFilters,
           );
-          // Keep the summary banner pinned to organisation-wide totals from "View All".
-          if (department === 'all' || !this.overallSummary) {
-            this.overallSummary = { ...currentSummary };
-          }
-          this.summary = this.overallSummary ? { ...this.overallSummary } : currentSummary;
-          this.treeRoots = normalizedRoots;
+          this.overallSummary = { ...currentSummary };
+          this.summary = { ...currentSummary };
+          const filteredRoots =
+            department === 'all'
+              ? overallRoots
+              : this.filterTreeByDepartment(overallRoots, department);
+          this.treeRoots = filteredRoots;
           this.rebuildDepartmentColors();
           this.treeSections = [
             {
               value: department,
               colorCode: this.getDepartmentColor(department),
-              roots: normalizedRoots,
+              roots: filteredRoots,
             },
           ];
           this.ensureSelectedDepartmentExists();
@@ -1081,16 +1070,11 @@ export class OrganisationTreeComponent implements OnInit, OnDestroy {
       return [{ ...node, children: visibleChildren }];
     }
 
-    if (this.isManagingDirectorNode(node) && visibleChildren.length > 0) {
+    if (visibleChildren.length > 0) {
       return [{ ...node, children: visibleChildren }];
     }
 
-    return visibleChildren;
-  }
-
-  private isManagingDirectorNode(node: OrgTreeNode): boolean {
-    const designation = this.safeText(node?.designation).toLowerCase();
-    return designation.includes('managing director');
+    return [];
   }
 
   private flattenTree(roots: OrgTreeNode[]): OrgTreeNode[] {
